@@ -4,7 +4,7 @@ library(RColorBrewer)
 
 samples_per_panel <- 20
 panels_per_row    <- 3
-threshold         <- 3   # percent; classes below this in every sample go to "Other"
+threshold         <- 3  # classes below this percent (%) in every sample will be categorized to "Other"
 
 sample_order <- colnames(rel_abundance_c)
 n_samples    <- length(sample_order)
