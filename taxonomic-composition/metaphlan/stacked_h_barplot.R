@@ -1,12 +1,12 @@
 # ————————————————————————————————————————————————————————————
 # USER SETTINGS
 # ————————————————————————————————————————————————————————————
-
+plot_title      <- "Taxonomic Composition by Treatment Colitis"  # "" for no title
 metadata_clean_path <- "~/Microbiome-Visualization/dataset/metadata_cleaned.csv"
 id_col <- "subject_id"  # id colname of metadata
-group_cols <- c("age_group")   # metadata col(s) used for grouping
+group_cols <- c("treatment_colitis")   # metadata col(s) used for grouping
 
-min_abundance   <- 0.05     # taxa below this in every sample of a group are collapsed
+min_abundance   <- 5     # taxa below this in every sample of a group are collapsed
 other_label     <- "Other"  # taxa below min_abundance are collapsed into this
 legend_title    <- "Taxonomy Class"
 drop_na_groups  <- TRUE    # TRUE removes samples with NA in any group column
@@ -14,7 +14,7 @@ na_label        <- "NA"     # label used for NA when drop_na_groups = FALSE
 ncol_panels     <- NULL     # NULL = automatic layout
 show_n_in_title <- FALSE    # TRUE appends (n = ...) to each panel title
 
-output_file     <- "~/Microbiome-Visualization/img/taxonomic_composition_hbarplot.png"
+output_file     <- "~/Microbiome-Visualization/taxonomic-composition/img/treatment_colitis.png"
 output_dpi      <- 300
 
 # ————————————————————————————————————————————————————————————
@@ -54,7 +54,7 @@ if (drop_na_groups) {   # if TRUE, clean row with NA in grouping col(s)
 
 meta$panel_label <- do.call(    # panel label: "col1 = val1 | col2 = val2"
     paste,
-    c(lapply(group_cols, function(g) paste0(g, " = ", meta[[g]])), sep = " | ")
+    c(lapply(group_cols, function(g) paste0(g, "=", meta[[g]])), sep = ", ")
 )
 
 # ————————————————————————————————————————————————————————————
@@ -74,7 +74,6 @@ rownames(taxa_mat) <- tax_names
 common <- intersect(colnames(taxa_mat), meta[[id_col]])
 meta     <- meta[match(common, meta[[id_col]]), , drop = FALSE]
 taxa_mat <- taxa_mat[, common, drop = FALSE]
-message("Taxa: ", nrow(taxa_mat), " | Samples used: ", length(common))
 
 # ————————————————————————————————————————————————————————————
 # ARRANGE PANELS IN DESCENCING ORDER BY GROUP SIZE
@@ -131,7 +130,87 @@ pos_lookup <- bind_rows(lapply(panel_levels, function(p) {
 }))
 
 # ————————————————————————————————————————————————————————————
-# LONG-FORMAT DATA FOR PLOTTING
+# 6. LAYOUT GEOMETRY
+#    Everything is drawn in layout units. One unit = unit_in inches,
+#    so bar thickness and fonts keep the same physical size.
+unit_in    <- 0.1    # inches per layout unit (controls physical bar thickness)
+bar_frac   <- 0.9    # bar thickness as a fraction of one sample slot (fixed)
+panel_w      <- 40     # bar area width: 0 = 0%, 100 = 100%
+label_w      <- 7      # space left of each panel for sample names and its y-axis title
+left_title_w <- 1      # small margin on the far left of the figure
+gap_w        <- 2      # horizontal gap between columns
+axis_h       <- 4.5    # space below each panel for tick labels and its x-axis title
+right_pad    <- 3      # room on the right so the last "100%" label is not clipped
+gap_h      <- 4      # vertical gap between panels in the same column
+title_h    <- 2.5    # space above each panel for its title
+tick_len   <- 0.6    # tick length
+legend_pad <- 1      # extra inches for the legend
+top_title_h <- 0   # layout units reserved above the figure
+
+n_panels <- length(panel_levels)
+
+# Each panel's value for the first grouping column (decides the figure column)
+panel_first <- as.character(
+    meta[[group_cols[1]]][match(panel_levels, meta$panel_label)]
+)
+
+# Figure columns: one per level of the first grouping column,
+# ordered by total number of samples (largest first)
+col_totals <- tapply(gs$n, panel_first, sum)
+col_levels <- names(sort(col_totals, decreasing = TRUE))
+
+col_of <- match(panel_first, col_levels)                  # figure column of each panel
+row_of <- ave(seq_len(n_panels), col_of, FUN = seq_along) # position within its column
+n_cols <- length(col_levels)
+
+# Height of each panel block: title + bars + x-axis
+block_h <- title_h + as.numeric(gs$n) + axis_h
+
+# Each column's stacked height, the tallest column sets the figure height
+stack_h <- as.numeric(tapply(block_h + gap_h, col_of, sum)) - gap_h
+panels_h <- max(stack_h)            # height of the panel area
+total_h  <- panels_h + top_title_h  # full figure height, including the title area
+total_w <- n_cols * (label_w + panel_w) + (n_cols - 1) * gap_w + left_title_w + right_pad
+
+# Panel title text
+panel_title_map <- setNames(panel_levels, panel_levels)
+if (show_n_in_title) {
+    panel_title_map <- setNames(paste0(gs$panel, " (n = ", gs$n, ")"), gs$panel)
+}
+
+# Stack panels inside each column in grid-row order (top to bottom)
+layout <- tibble(
+    panel   = panel_levels,
+    title   = unname(panel_title_map[panel_levels]),
+    n       = as.numeric(gs$n),
+    row     = row_of,
+    col     = col_of,
+    block_h = block_h
+) |>
+    arrange(col, row) |>
+    group_by(col) |>
+    mutate(offset    = lag(cumsum(block_h + gap_h), default = 0),
+           block_top = panels_h - offset,    # top of the title strip
+           top       = block_top - title_h,  # top of the bar area
+           base      = top - n) |>           # bottom of the bar area
+    ungroup() |>
+    mutate(x0 = (col - 1) * (label_w + panel_w + gap_w) + label_w + left_title_w,
+           x1 = x0 + panel_w)
+
+# One row per sample: vertical centre, left edge of its panel
+samples_layout <- bind_rows(lapply(panel_levels, function(p) {
+    ids <- sample_order_by_panel[[p]]
+    k   <- seq_along(ids)
+    lay <- layout[layout$panel == p, ]
+    tibble(panel  = p,
+           sample = ids,
+           yc     = lay$base + lay$n - k + 0.5,
+           x0     = lay$x0,
+           base   = lay$base)
+}))
+
+# ————————————————————————————————————————————————————————————
+# 6b. BAR RECTANGLES (stacked manually, first legend class at 0%)
 # ————————————————————————————————————————————————————————————
 to_long <- function(m, p) {
     as.data.frame(m) |>
@@ -140,101 +219,159 @@ to_long <- function(m, p) {
         mutate(panel = p)
 }
 
-plot_df <- bind_rows(lapply(panel_levels, function(p) to_long(collapsed[[p]], p))) |>
-    left_join(pos_lookup, by = c("panel", "sample")) |>
-    mutate(is_other = taxon == other_label) |>
-    group_by(sample) |>
-    arrange(is_other, desc(abundance), .by_group = TRUE) |>
-    mutate(xmax = cumsum(abundance),
-           xmin = xmax - abundance) |>
+bars <- bind_rows(lapply(panel_levels, function(p) to_long(collapsed[[p]], p))) |>
+    mutate(taxon = factor(taxon, levels = fill_levels)) |>
+    arrange(panel, sample, taxon) |>
+    group_by(panel, sample) |>
+    mutate(xmax = cumsum(abundance) * panel_w,
+           xmin = (cumsum(abundance) - abundance) * panel_w) |>
     ungroup() |>
-    select(-is_other)
+    left_join(samples_layout, by = c("panel", "sample")) |>
+    mutate(xmin = x0 + xmin,
+           xmax = x0 + xmax,
+           ymin = yc - bar_frac / 2,
+           ymax = yc + bar_frac / 2)
 
-plot_df$taxon <- factor(plot_df$taxon, levels = fill_levels)
+# ————————————————————————————————————————————————————————————
+# 6c. PANEL FRAMES, TITLES, AXES AND SAMPLE LABELS
+# ————————————————————————————————————————————————————————————
+frames <- layout |>
+    transmute(xmin = x0, xmax = x1, ymin = base, ymax = top)
 
-panel_title_map <- setNames(panel_levels, panel_levels)
-if (show_n_in_title) {
-    panel_title_map <- setNames(paste0(gs$panel, " (n = ", gs$n, ")"), gs$panel)
-}
-plot_df$panel <- factor(plot_df$panel, levels = panel_levels,
-                        labels = panel_title_map[panel_levels])
+strips <- layout |>
+    transmute(xmin = x0, xmax = x1, ymin = top, ymax = top + title_h,
+              label = title,
+              lx = (x0 + x1) / 2,
+              ly = top + title_h / 2)
 
-# One y scale per panel, labelled with that panel's own sample names
-y_scales <- lapply(panel_levels, function(p) {
-    ids <- sample_order_by_panel[[p]]
-    n   <- length(ids)
-    scale_y_continuous(
-        limits = c(0.5, n + 0.5),
-        breaks = n - seq_len(n) + 1,
-        labels = ids,
-        expand = c(0, 0),
-        name   = "Sample"
-    )
-})
+sample_labels <- samples_layout |>
+    transmute(sample, lx = x0 - 0.8, ly = yc)
+
+# Per-panel y-axis title ("Sample"), just left of the sample names
+ylab_df <- layout |>
+    transmute(x = x0 - 6.2, y = base + n / 2, label = "Sample")
+
+# Per-panel x-axis title, centred under each panel's tick labels
+xlab_df <- layout |>
+    transmute(x = x0 + panel_w / 2, y = base - 3.2, label = "Relative Abundance (%)")
+
+pct <- c(0, 25, 50, 75, 100)
+ticks <- bind_rows(lapply(seq_len(n_panels), function(i) {
+    tibble(x    = layout$x0[i] + pct / 100 * panel_w,
+           base = layout$base[i],
+           lab  = pct)
+})) |>
+    mutate(yend = base - tick_len,
+           label_y = base - tick_len - 1)
+
+title_buffer <- 3     # layout units kept empty at each end of the title
+max_title_pt <- 13     # upper limit (9 pt matches the earlier look)
+safety       <- 0.85  # extra margin, because rendered text can be wider than measured
+
+title_strings <- unname(panel_title_map[panel_levels])
+
+# Measure on a fixed off-screen device so results don't depend on the display.
+# par(ps = 12) makes cex = 1 correspond to 12 pt.
+pdf(NULL)
+par(ps = 12, cex = 1)
+title_widths_in <- vapply(title_strings, function(s) {
+    graphics::strwidth(s, units = "inches", cex = 1, font = 2)
+}, numeric(1))
+dev.off()
+
+# Usable width inside a panel, after the buffers
+avail_in <- (panel_w - 2 * title_buffer) * unit_in
+
+# Size at which the longest title fits the usable width, with safety margin
+title_pt   <- 7                          # fixed title size in points
+title_size <- title_pt / ggplot2::.pt    # ggplot2 text size is in mm
 
 # ————————————————————————————————————————————————————————————
 # COLOR
 # ————————————————————————————————————————————————————————————
-n_taxa   <- length(taxa_order)
-base_pal <- colorRampPalette(brewer.pal(12, "Paired"))(max(n_taxa, 3))
-pal      <- setNames(base_pal[seq_len(n_taxa)], taxa_order)
-pal      <- c(pal, setNames("grey80", other_label))
+custom_pal <- c(
+    "#1F78B4",  # dark blue
+    "#A6CEE3",  # light blue
+    "#FF7F00",  # dark orange
+    "#FDBF6F",  # light orange
+    "#33A02C",  # dark green
+    "#B2DF8A",  # light green
+    "#E31A1C",  # dark red
+    "#FB9A99",  # light red
+    "#6A3D9A",  # dark purple
+    "#CAB2D6",  # light purple
+    "#8C510A",  # dark brown
+    "#D8B365"   # light brown
+)
+
+n_taxa    <- length(taxa_order)
+n_extra   <- max(0, n_taxa - length(custom_pal))
+extra_pal <- if (n_extra > 0) {
+    colorRampPalette(brewer.pal(8, "Set2"))(n_extra)
+} else {
+    character(0)
+}
+base_pal <- c(custom_pal, extra_pal)[seq_len(n_taxa)]
+
+pal <- setNames(base_pal, taxa_order)
+pal <- c(pal, setNames("grey80", other_label))
 
 # ————————————————————————————————————————————————————————————
 # PLOT
 # ————————————————————————————————————————————————————————————
-n_panels <- length(panel_levels)
-if (is.null(ncol_panels)) ncol_panels <- ceiling(sqrt(n_panels))
-nrow_panels <- ceiling(n_panels / ncol_panels)
-max_n       <- max(gs$n)
-
-# One y scale per panel: sample names as ticks, "Sample" as the title
-y_scales <- lapply(panel_levels, function(p) {
-    ids <- sample_order_by_panel[[p]]
-    n   <- length(ids)
-    scale_y_continuous(
-        limits = c(0.5, n + 0.5),
-        breaks = n - seq_len(n) + 1,
-        labels = ids,
-        expand = c(0, 0),
-        name   = "Sample"
-    )
-})
-
-p <- ggplot(plot_df, aes(x = abundance, y = pos, fill = taxon)) +
-    geom_col(orientation = "y", width = 0.9, colour = NA,
-             position = position_stack(reverse = TRUE)) +
-    facet_wrap(~panel, scales = "free_y", ncol = ncol_panels,
-               axes = "all", axis.labels = "all") +
-    facetted_pos_scales(y = y_scales) +
-    scale_fill_manual(values = pal, breaks = fill_levels, drop = FALSE) +
-    scale_x_continuous(expand = c(0, 0), labels = percent_format(accuracy = 1),
-                       name = NULL) +
-    guides(fill = guide_legend(ncol = 1, title = legend_title)) +
-    theme_bw(base_size = 11) +
+p <- ggplot() +
+    geom_rect(data = strips,
+              aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+              fill = "grey90", colour = "grey40", linewidth = 0.3) +
+    geom_rect(data = bars,
+              aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = taxon),
+              colour = NA) +
+    geom_rect(data = frames,
+              aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+              fill = NA, colour = "grey40", linewidth = 0.3) +
+    geom_segment(data = ticks,
+                 aes(x = x, xend = x, y = base, yend = yend),
+                 colour = "black", linewidth = 0.3) +
+    geom_text(data = ticks,
+              aes(x = x, y = label_y, label = lab),
+              colour = "black", size = 8 / ggplot2::.pt) +
+    geom_text(data = sample_labels,
+              aes(x = lx, y = ly, label = sample),
+              colour = "black", hjust = 1, size = 5 / ggplot2::.pt) +
+    geom_text(data = strips,
+              aes(x = lx, y = ly, label = label),
+              colour = "black", fontface = "bold", size = title_size) +
+    geom_text(data = ylab_df,
+              aes(x = x, y = y, label = label),
+              colour = "black", angle = 90, size = 10 / ggplot2::.pt) +
+    geom_text(data = xlab_df,
+              aes(x = x, y = y, label = label),
+              colour = "black", size = 10 / ggplot2::.pt) +
+    scale_fill_manual(values = pal, breaks = fill_levels,
+                      drop = FALSE, name = legend_title) +
+        labs(title = plot_title) +
+    coord_fixed(ratio = 1, xlim = c(0, total_w), ylim = c(0, total_h), expand = FALSE) +
+    theme_void(base_size = 11) +
     theme(
-        text             = element_text(colour = "black"),
-        axis.text        = element_text(colour = "black"),
-        axis.text.y      = element_text(colour = "black", size = 5),
-        axis.ticks.y     = element_line(colour = "black", linewidth = 0.2),
-        axis.title       = element_text(colour = "black"),
-        strip.text       = element_text(colour = "black", face = "bold"),
-        strip.background = element_rect(fill = "grey90", colour = "grey40"),
-        legend.position  = "right",
-        legend.text      = element_text(colour = "black"),
-        legend.title     = element_text(colour = "black"),
-        panel.grid       = element_blank(),
-        plot.title       = element_text(colour = "black")
+        legend.position = "right",
+        legend.text     = element_text(colour = "black", size = 10),
+        legend.title    = element_text(colour = "black", face = "bold", size = 12),
+        legend.key.size = unit(0.6, "cm"),
+        legend.box.margin = margin(l = 5, unit = "pt"),  # space between plot and legend
+        plot.margin     = margin(t = 5, r = 10, b = 5, l = 10, unit = "pt"),
+        plot.background = element_rect(fill = "white", colour = NA),
+        plot.title      = element_text(colour = "black", face = "bold",
+                                       size = 18, hjust = 0.5,
+                                       margin = margin(b = 15)),
+        plot.title.position = "plot"   # centre over the full image, including the legend
     )
 
 ggsave(
     filename  = output_file,
     plot      = p,
-    width     = 16,
-    height    = nrow_panels * max(4, max_n * 0.18) + 1,
+    width     = total_w * unit_in + legend_pad + 0.3,  # 0.3 in for plot margins
+    height    = (total_h + 2) * unit_in,
     dpi       = output_dpi,
     bg        = "white",
     limitsize = FALSE
 )
-
-print(p)
