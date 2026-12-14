@@ -16,19 +16,19 @@ suppressPackageStartupMessages({
 # compulsory to provide
 taxa_profile    <- as.data.frame(read_csv("~/Microbiome-Visualization/dataset/metaphlan/taxonomic_profile_c.csv", show_col_types = FALSE))
 metadata        <- as.data.frame(read_csv("~/Microbiome-Visualization/dataset/metadata/metadata_cleaned.csv", show_col_types = FALSE))
-taxa_col        <- as.character(taxa_profile[[1]]) # column name of taxa in taxonomic profile
-sample_col      <- "subject_id"  # column name of sample id in metadata
+taxa_col        <- as.character(taxa_profile[[1]])  # column name of taxa in taxonomic profile
+sample_col      <- "subject_id"                 # column name of sample id in metadata
 plot_title      <- "Taxonomic Composition by Toxicity Above Zero"
-group_cols      <- c("toxicity_above_zero")  # col 1 decides panel rows, col 2 and 3 are optional
+group_cols      <- c("toxicity_above_zero")     # col 1 decides panel rows, col 2 and 3 are optional
 output_file     <- "~/Microbiome-Visualization/taxonomic-composition/img/toxicity_above_zero.png"
 
 # customizable settings
-drop_na         <- TRUE  # TRUE removes samples with NA in grouping column, FALSE keeps all samples
-ncol_panels     <- NULL  # NULL = automatic layout
-show_sample_size <- FALSE  # TRUE appends (n = ...) to each panel title
-panel_title_override <- character(0) # c("toxicity_above_zero=NA" = "Toxicity unknown")
-top_n           <- 10  # showing top n taxa only, the rest taxa_by_panel as other
-other_label     <- "Other"  # label name for taxa below top_n
+drop_na         <- TRUE                         # TRUE removes samples with NA in grouping column, FALSE keeps all samples
+ncol_panels     <- NULL                         # NULL = automatic layout
+show_sample_size <- FALSE                       # TRUE appends (n = ...) to each panel title
+panel_title_override <- character(0)            # c("toxicity_above_zero=NA" = "Toxicity unknown")
+top_n           <- 10                           # showing top n taxa only, the rest taxa_by_panel as other
+other_label     <- "Other"                      # label name for taxa below top_n
 legend_title    <- "Taxonomy Class"
 output_dpi      <- 300
 
@@ -36,15 +36,15 @@ output_dpi      <- 300
 # DATA VALIDATION
 # ————————————————————————————————————————————————————————————
 stopifnot(
-    exists("taxa_profile"),  # taxonomic profile provided must exist
-    !anyNA(taxa_col),  # taxa column must have no NA
-    !anyDuplicated(taxa_col),  # no duplicated taxa
-    exists("metadata"),  # metadata provided must exist
-    !anyNA(metadata[[sample_col]]),  # sample column must have no NA
-    !anyDuplicated(metadata[[sample_col]]),  # no duplicated sample id
-    length(group_cols) >= 1,  # at least 1 grouping columns
-    length(group_cols) <= 3,  # at most 3 grouping columns
-    all(group_cols %in% colnames(metadata))  # grouping column(s) must be exist in metadata
+    exists("taxa_profile"),                     # taxonomic profile provided must exist
+    !anyNA(taxa_col),                           # taxa column must have no NA
+    !anyDuplicated(taxa_col),                   # no duplicated taxa
+    exists("metadata"),                         # metadata provided must exist
+    !anyNA(metadata[[sample_col]]),             # sample column must have no NA
+    !anyDuplicated(metadata[[sample_col]]),     # no duplicated sample id
+    length(group_cols) >= 1,                    # at least 1 grouping columns
+    length(group_cols) <= 3,                    # at most 3 grouping columns
+    all(group_cols %in% colnames(metadata))     # grouping column(s) must be exist in metadata
 )
 
 # ————————————————————————————————————————————————————————————
@@ -54,87 +54,79 @@ stopifnot(
 # ————————————————————————————————————————————————————————————
 
 # prepare metadata for grouping
-metadata <- metadata |> select(all_of(c(sample_col, group_cols)))  # keep only metadata's subject_id and group_cols
-if (drop_na) {  # if set to TRUE
-    metadata <- metadata |> drop_na(all_of(group_cols))  # remove rows with NA value from metadata df
+metadata <- metadata |> select(all_of(c(sample_col, group_cols)))   # keep only metadata's subject_id and group_cols
+if (drop_na) {                                                      # if set to TRUE
+    metadata <- metadata |> drop_na(all_of(group_cols))             # remove rows with NA value from metadata df
 }
 
 # prepare taxonomy matrix
-taxa_mat <- as.matrix(taxa_profile[, -1, drop = FALSE])  # convert relative abundance value into matrix
-mode(taxa_mat) <- "numeric"  # ensure relative abundances are numeric
-rownames(taxa_mat) <- taxa_col  # assign taxa name to each row of relative abundances
-key <- intersect(colnames(taxa_mat), metadata[[sample_col]])  # find sample ids present in both taxa and metadata
-metadata <- metadata[match(key, metadata[[sample_col]]), , drop = FALSE]  # ensure sequence of sample id is same in both taxa and metadata
-taxa_mat <- taxa_mat[, key, drop = FALSE]  # drop taxa rows with unmatched samples id
+taxa_mat <- as.matrix(taxa_profile[, -1, drop = FALSE])             # convert relative abundance value into matrix
+mode(taxa_mat) <- "numeric"                                         # ensure relative abundances are numeric
+rownames(taxa_mat) <- taxa_col                                      # assign taxa name to each row of relative abundances
+key <- intersect(colnames(taxa_mat), metadata[[sample_col]])        # find sample ids present in both taxa and metadata
+metadata <- metadata[match(key, metadata[[sample_col]]), , drop = FALSE]    # ensure sequence of sample id is same in both taxa and metadata
+taxa_mat <- taxa_mat[, key, drop = FALSE]                           # drop taxa rows with unmatched samples id
 
 # prepare the panel label of each sample
-metadata$panel_label <- do.call(  # create column to store panel label of each sample, then call the paste function on the vector 
-    paste,  # function to concat strings
-    c(lapply(group_cols, function(g) paste0(g, "=", metadata[[g]])), sep = ", ")  # the vector that function paste applied on
+metadata$panel_label <- do.call(                                    # create column to store panel label of each sample, then call the paste function on the vector 
+    paste,                                                          # function to concat strings
+    c(lapply(group_cols, function(g) paste0(g, "=", metadata[[g]])), sep = ", ")    # the vector that function paste applied on
     # perform concat(s) of group_col_name=value as list(s), then return as a vector separated by comma
 )
 
 # ————————————————————————————————————————————————————————————
-# ARRANGE PANELS IN DESCENCING ORDER BY GROUP SIZE 
+# ARRANGE PANELS, COLLAPSED TAXA, SAMPLES WITHIN PANEL
 #   panel_sample_size (dataframe) : panel, sample size
-#   panels (string): panel name
-# ————————————————————————————————————————————————————————————
-panel_sample_size <- metadata |>
-    dplyr::count(panel = panel_label, name = "sample_size") |>  # count the sample size of each panel
-    dplyr::arrange(dplyr::desc(sample_size), panel)  # arrange panel in descending order of their sample sizes
-panels <- panel_sample_size$panel  # return a vector of panel name in descending sequence
-
-# ————————————————————————————————————————————————————————————
-# COLLAPSE RARE TAXA TO OTHER 
-#   top_taxa (string) : top n taxonomy name
+#   panels (string) : panel name
 #   legend_labels (string) : top_taxa, other_label
 #   taxa_by_panel (list) : panels (string), taxa_mat (matrix)
+#   sample_order_by_panel (list) : panels, list of samples id ordered by similarity 
 # ————————————————————————————————————————————————————————————
+
+# arrange panels in descending order by their sample size
+panel_sample_size <- metadata |>
+    dplyr::count(panel = panel_label, name = "sample_size") |>      # count the sample size of each panel
+    dplyr::arrange(dplyr::desc(sample_size), panel)                 # arrange panel in descending order of their sample sizes
+panels <- panel_sample_size$panel                                   # return a vector of panel name in descending sequence
+
+# collapse rare taxa to other
 top_taxa <- head(names(sort(rowSums(taxa_mat), decreasing = TRUE)), top_n)  # find the top n taxa based on their relative abundance across samples
-legend_labels <- c(top_taxa, other_label)  # return all displayable taxa labels
+legend_labels <- c(top_taxa, other_label)                           # return all displayable taxa labels
 collapse_group <- function(p) {
-    ids <- metadata[[sample_col]][metadata$panel_label == p]  # perform indexing for each panel
-    taxa <- taxa_mat[, ids, drop = FALSE]  # use the indexing to extract subsets from taxa mat for each panel 
-    taxa_labels <- ifelse(rownames(taxa) %in% top_taxa, rownames(taxa), other_label)  # check if the taxa is in top n, return its taxa name, else name it other
-    prop.table(rowsum(taxa, taxa_labels), 2)  # sum up taxa with with other label, then ensure abundance value of each column sum to 1
+    ids <- metadata[[sample_col]][metadata$panel_label == p]        # perform indexing for each panel
+    taxa <- taxa_mat[, ids, drop = FALSE]                           # use the indexing to extract subsets from taxa mat for each panel 
+    taxa_labels <- ifelse(rownames(taxa) %in% top_taxa, rownames(taxa), other_label)    # check if the taxa is in top n, return its taxa name, else name it other
+    prop.table(rowsum(taxa, taxa_labels), 2)                        # sum up taxa with with other label, then ensure abundance value of each column sum to 1
 }
-taxa_by_panel <- setNames(lapply(panels, collapse_group), panels)  # run collapse_group() on each panel and merge their outputs to list
+taxa_by_panel <- setNames(lapply(panels, collapse_group), panels)   # run collapse_group() on each panel and merge their outputs to list
 
-# ————————————————————————————————————————————————————————————
-# ARRANGE SAMPLES WITHIN PANEL BY COMPOSITIONAL SIMILARITY (BRAY-CURTIS)
-# ————————————————————————————————————————————————————————————
+# arrange samples within panel by compositional similarity (bray-curtis)
 order_samples <- function(p) {
-    ids <- metadata[[sample_col]][metadata$panel_label == p]
-    if (length(ids) < 2) return(ids)
-    d  <- dist(t(taxa_mat[, ids, drop = FALSE]), method = "manhattan") / 2
-    hc <- hclust(d, method = "average")
-    ids[hc$order]
+    ids <- metadata[[sample_col]][metadata$panel_label == p]        # perform indexing for each panel
+    if (length(ids) < 2) return(ids)                                # if there is only 1 sample in the panel, return the sample_id
+    distance <- dist(t(taxa_mat[, ids, drop = FALSE]), method = "manhattan") / 2    # compute distance between samples within panel
+    cluster <- hclust(distance, method = "average")                 # perform clustering on the samples within panel based on similarity
+    ids[cluster$order]                                              # return the sample_id in order based on similarity
 }
-sample_order_by_panel <- setNames(lapply(panels, order_samples), panels)
-
-pos_lookup <- bind_rows(lapply(panels, function(p) {
-    ids <- sample_order_by_panel[[p]]
-    n   <- length(ids)
-    tibble(panel = p, sample = ids, pos = n - seq_len(n) + 1)
-}))
+sample_order_by_panel <- setNames(lapply(panels, order_samples), panels)    # apply order_samples() on all panels
 
 # ————————————————————————————————————————————————————————————
-# 6. LAYOUT GEOMETRY
+# LAYOUT GEOMETRY
 #    Everything is drawn in layout units. One unit = unit_in inches,
-#    so bar thickness and fonts keep the same physical size.
-unit_in    <- 0.1    # inches per layout unit (controls physical bar thickness)
-bar_frac   <- 0.9    # bar thickness as a fraction of one sample slot (fixed)
-panel_w      <- 40     # bar area width: 0 = 0%, 100 = 100%
-label_w      <- 7      # space left of each panel for sample names and its y-axis title
-left_title_w <- 1      # small margin on the far left of the figure
-gap_w        <- 2      # horizontal gap between columns
-axis_h       <- 4.5    # space below each panel for tick labels and its x-axis title
-right_pad    <- 3      # room on the right so the last "100%" label is not clipped
-gap_h      <- 4      # vertical gap between panels in the same column
-title_h    <- 2.5    # space above each panel for its title
-tick_len   <- 0.6    # tick length
-legend_pad <- 1      # extra inches for the legend
-top_title_h <- 0   # layout units reserved above the figure
+# ————————————————————————————————————————————————————————————
+unit_in         <- 0.1  # inches per layout unit (controls physical bar thickness)
+bar_frac        <- 0.9  # bar thickness as a fraction of one sample slot (fixed)
+panel_w         <- 40   # bar area width: 0 = 0%, 100 = 100%
+label_w         <- 7    # space left of each panel for sample names and its y-axis title
+left_title_w    <- 1    # small margin on the far left of the figure
+gap_w           <- 2    # horizontal gap between columns
+axis_h          <- 4.5  # space below each panel for tick labels and its x-axis title
+right_pad       <- 3    # room on the right so the last "100%" label is not clipped
+gap_h           <- 4    # vertical gap between panels in the same column
+title_h         <- 2.5  # space above each panel for its title
+tick_len        <- 0.6  # tick length
+legend_pad      <- 1    # extra inches for the legend
+top_title_h     <- 0    # layout units reserved above the figure
 
 n_panels <- length(panels)
 
