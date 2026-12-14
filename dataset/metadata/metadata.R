@@ -3,8 +3,8 @@ library(tidyverse)
 # ————————————————————————————————————————————————————————————
 # USER SETTINGS
 # ————————————————————————————————————————————————————————————
-metadata_path <- "~/Microbiome-Visualization/dataset/metadata.csv"
-cleaned_path   <- "~/Microbiome-Visualization/dataset/metadata_cleaned.csv"
+metadata_path <- "~/Microbiome-Visualization/dataset/metadata/metadata.csv"
+cleaned_path   <- "~/Microbiome-Visualization/dataset/metadata/metadata_cleaned.csv"
 id_col        <- "subject_id"
 
 numeric_bins <- list(  # clusters for numeric cols
@@ -24,9 +24,6 @@ numeric_bins <- list(  # clusters for numeric cols
 
 # import metadata
 metadata <- read_csv(metadata_path, show_col_types = FALSE, name_repair = "unique")
-
-# rename colname (sample name) to align with taxonomic profile
-metadata[[id_col]] <- gsub("-", ".", metadata[[id_col]])
 
 metadata <- metadata |>
     # all yes/no cols to boolean
