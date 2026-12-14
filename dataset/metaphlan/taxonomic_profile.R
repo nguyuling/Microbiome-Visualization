@@ -42,5 +42,5 @@ taxonomic_profile_s <- extract_taxa(taxonomic_profile, "s")
 # ————————————————————————————————————————————————————————————
 # SAVE EXTRACTED TAXA AS CSV
 # ————————————————————————————————————————————————————————————
-write_csv(taxonomic_profile_c, taxonomy_c_path)
-write_csv(taxonomic_profile_s, taxonomy_s_path)
+write_csv(taxonomic_profile_c, taxonomy_c_path, row.names = FALSE)
+write_csv(taxonomic_profile_s, taxonomy_s_path, row.names = FALSE)
