@@ -48,16 +48,16 @@ legend_title     <- "Taxonomy Class"
 output_dpi       <- 300
 
 # font size / layout settings
-unit_in     <- 0.1                                  # inches per layout unit
-font_family <- "serif"
+unit_in      <- 0.1                                 # inches per layout unit
+font_family  <- "serif"
 pltitle_size <- 42                                  # plot title font size
-ptitle_size <- 22                                   # panel title font size
-xtitle_size <- 18                                   # x-axis title font size
-xlab_size   <- 12                                   # x-axis labels font size
-ytitle_size <- 18                                   # y-axis title font size
-ylab_size   <- 12                                   # y-axis labels font size
+ptitle_size  <- 22                                  # panel title font size
+xtitle_size  <- 18                                  # x-axis title font size
+xlab_size    <- 12                                  # x-axis labels font size
+ytitle_size  <- 18                                  # y-axis title font size
+ylab_size    <- 12                                  # y-axis labels font size
 lgtitle_size <- 24                                  # legend title font size
-lglab_size  <- 22                                   # legend labels font size
+lglab_size   <- 22                                  # legend labels font size
 
 #! ————————————————————————————————————————————————————————————
 #! DATA VALIDATION
