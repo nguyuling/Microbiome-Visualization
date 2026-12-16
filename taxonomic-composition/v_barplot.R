@@ -349,7 +349,7 @@ p <- ggplot() +
                  colour = "black", linewidth = 0.3) +
     geom_text(data = ticks,                                         # y-axis labels (percentage)
               aes(x = lab_x, y = y, label = ylab),
-              colour = "black", hjust = 1, size = ylab_size / ggplot2::.pt, fontfamily = font_family) +
+              colour = "black", family = font_family, size = ylab_size / ggplot2::.pt, hjust = 1) +
     geom_text(data = sample_labels,                                 # x-axis labels (sample id)
               aes(x = lx, y = ly, label = sample),
               colour = "black", family = font_family, size = xlab_size / ggplot2::.pt,
@@ -360,11 +360,12 @@ p <- ggplot() +
               fontface = "bold", vjust = 0, lineheight = 0.9) +
     geom_text(data = ytitles,                                       # y-axis title
               aes(x = x, y = y, label = label),
-              colour = "black", family = font_family, size = ytitle_size / ggplot2::.pt, angle = 90) +
+              colour = "black", family = font_family, size = ytitle_size / ggplot2::.pt, 
+              fontface = "plain", angle = 90) +
     geom_text(data = xtitles,                                       # x-axis title
               aes(x = x, y = y, label = label),
               colour = "black", family = font_family, size = xtitle_size / ggplot2::.pt) +
-    scale_fill_manual(values = taxa_palette, breaks = legend_labels,  # legend
+    scale_fill_manual(values = taxa_palette, breaks = legend_labels, # legend
                       labels = lg_wrap, drop = FALSE, name = legend_title) +
     labs(title = plot_title) +                                      # figure title
     coord_fixed(ratio = 1, xlim = c(0, plot_w), ylim = c(0, plot_h), expand = FALSE) +  # layout units
