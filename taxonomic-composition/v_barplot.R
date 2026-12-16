@@ -49,7 +49,7 @@ output_dpi       <- 300
 
 # font size / layout settings
 unit_in     <- 0.1                                  # inches per layout unit
-font_family <- "sans"
+font_family <- "serif"
 pltitle_size <- 42                                  # plot title font size
 ptitle_size <- 22                                   # panel title font size
 xtitle_size <- 18                                   # x-axis title font size
@@ -352,17 +352,18 @@ p <- ggplot() +
               colour = "black", hjust = 1, size = ylab_size / ggplot2::.pt, fontfamily = font_family) +
     geom_text(data = sample_labels,                                 # x-axis labels (sample id)
               aes(x = lx, y = ly, label = sample),
-              colour = "black", angle = 60, hjust = 1, vjust = 0.5, size = xlab_size / ggplot2::.pt) +
+              colour = "black", family = font_family, size = xlab_size / ggplot2::.pt,
+              angle = 60, hjust = 1, vjust = 0.5) +
     geom_text(data = titles,                                        # panel titles
               aes(x = x, y = y, label = label),
-              colour = "black", fontface = "bold", vjust = 0,
-              lineheight = 0.9, size = ptitle_size / ggplot2::.pt) +
+              colour = "black", family = font_family, size = ptitle_size / ggplot2::.pt,
+              fontface = "bold", vjust = 0, lineheight = 0.9) +
     geom_text(data = ytitles,                                       # y-axis title
               aes(x = x, y = y, label = label),
-              colour = "black", angle = 90, size = ytitle_size / ggplot2::.pt) +
+              colour = "black", family = font_family, size = ytitle_size / ggplot2::.pt, angle = 90) +
     geom_text(data = xtitles,                                       # x-axis title
               aes(x = x, y = y, label = label),
-              colour = "black", size = xtitle_size / ggplot2::.pt) +
+              colour = "black", family = font_family, size = xtitle_size / ggplot2::.pt) +
     scale_fill_manual(values = taxa_palette, breaks = legend_labels,  # legend
                       labels = lg_wrap, drop = FALSE, name = legend_title) +
     labs(title = plot_title) +                                      # figure title
@@ -377,7 +378,7 @@ p <- ggplot() +
         legend.title         = element_text(family = font_family, colour = "black", face = "bold", size = lgtitle_size, margin = margin(b = 12)),
         legend.key.size      = unit(1.5, "cm"),
         legend.key.spacing.y = unit(3, "pt"),                       # size of legend colour box
-        plot.margin          = margin(plot_m_pt, plot_m_pt, plot_m_pt, plot_m_pt),
+        plot.margin          = margin(t = plot_m_pt + 30, r = plot_m_pt, b = plot_m_pt, l = plot_m_pt),
         plot.background      = element_rect(fill = "white", colour = NA),
         plot.title           = element_text(family = font_family, colour = "black", face = "bold",
                                             size = pltitle_size, hjust = 0.5, margin = margin(b = plot_m_pt)),
@@ -388,7 +389,7 @@ ggsave(
     filename  = output_file,
     plot      = p,
     width     = (plot_w + 3 * plot_m) * unit_in + lg_w,             # content, margins and legend
-    height    = (plot_h + 3 * plot_m) * unit_in + 18 * 1.2 / 72,    # content, margins and title
+    height    = (plot_h + 3 * plot_m) * unit_in + pltitle_size * 1.2 / 72,    # content, margins and title
     dpi       = output_dpi,
     bg        = "white",
     limitsize = FALSE
