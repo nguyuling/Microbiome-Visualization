@@ -215,12 +215,12 @@ xtitle_h    <- pt2u(xtitle_size)                                    # x-axis tit
 ytitle_w    <- pt2u(xtitle_size)                                    # y-axis title width
 
 # axes labels
+xlab_gap    <- 2                                                    # gap between bars and rotated sample names
 xlab_w      <- text_u(unlist(sample_order_by_panel, use.names = FALSE), xlab_size)  # width of the longest x-axis labels
-xlab_h      <- ceiling(xlab_w * sin(pi / 3)) + 1                    # height taken by rotated x-axis labels
-xlab_gap    <- 1                                                    # gap between bars and rotated sample names
-ylab_gap    <- 0.5                                                  # gap between tick and y-axis labels
-ytick_len   <- 0.6                                                  # length of tick
-ylab_w      <- text_u("100", ylab_size) + 1                         # width of the longest y-axis labels
+xlab_h      <- ceiling(xlab_w * sin(pi / 3)) + xlab_gap             # height taken by rotated x-axis labels
+ylab_gap    <- 1                                                    # gap between tick and y-axis labels
+ylab_w      <- text_u("100", ylab_size) + ylab_gap                  # width of the longest y-axis labels
+ytick_len   <- 1                                                  # length of tick
 
 # vertical stacked bars
 bar_w       <- 2                                                    # width of a bar (same across bars)
