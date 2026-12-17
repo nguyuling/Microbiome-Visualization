@@ -1,0 +1,51 @@
+Replace the block in barplot Rscript with the following ones.
+
+# compulsory to provide
+plot_title      <- "Taxonomic Composition by\nToxicity Above Zero and Performance Status"
+group_cols      <- c("toxicity_above_zero", "performance_status") # grouping column(s) from metadata
+dim             <- c(4, 3)                          # number of row, col
+ptitle_map      <- c(                               # column-based arrangement of panels
+    "toxicity_above_zero=TRUE, performance_status=0"  = "Toxicity Above Zero, Fully Active",
+    "toxicity_above_zero=FALSE, performance_status=0" = "Toxicity Zero, Fully Active",
+    "<blank>" = "",
+    "<blank>" = "",
+    "toxicity_above_zero=TRUE, performance_status=1"  = "Toxicity Above Zero, Light Activity",
+    "toxicity_above_zero=FALSE, performance_status=1" = "Toxicity Zero, Light Activity",
+    "<blank>" = "",
+    "<blank>" = "",
+    "toxicity_above_zero=TRUE, performance_status=2"  = "Toxicity Above Zero, Limited Mobility",
+    "toxicity_above_zero=FALSE, performance_status=2" = "Toxicity Zero, Limited Mobility",
+    "toxicity_above_zero=TRUE, performance_status=3"  = "Toxicity Above Zero, Severe Disability",
+    "toxicity_above_zero=FALSE, performance_status=3" = "Toxicity Zero, Severe Disability"
+)
+
+
+# compulsory to provide
+plot_title      <- "Taxonomic Composition by RECIST\n(Response Evaluation Criteria in Solid Tumor)"
+group_cols      <- c("RECIST") # grouping column(s) from metadata
+dim             <- c(2, 2)                          # number of row, col
+ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
+    "RECIST=CR"  = "Complete Response (CR)",
+    "RECIST=PR"  = "Partial Response (PR)",
+    "RECIST=SD"  = "Stable Disease (SD)",
+    "RECIST=PD"  = "Progressive Disease (PD)"
+)
+
+# compulsory to provide
+plot_title      <- "Taxonomic Composition by Age and BMI"
+group_cols      <- c("age_group", "BMI_group") # grouping column(s) from metadata
+dim             <- c(4, 3)                          # number of row, col
+ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
+    "age_group=<40, BMI_group=Normal" = "Age below 40, BMI Normal",
+    "age_group=40-59, BMI_group=Normal" = "Age 40 to 59, BMI Normal",
+    "age_group=60-79, BMI_group=Normal" = "Age 60 to 79, BMI Normal",
+    "age_group=>=80, BMI_group=Normal" = "Age 80 and above, BMI Normal",
+    "age_group=<40, BMI_group=Obese" = "Age below 40, Obese",
+    "age_group=40-59, BMI_group=Obese" = "Age 40 to 59, Obese",
+    "age_group=60-79, BMI_group=Obese" = "Age 60 to 79, Obese",
+    "age_group=>=80, BMI_group=Obese" = "Age 80 and above, Obese",
+    "age_group=<40, BMI_group=Overweight" = "Age below 40, Overweight",
+    "age_group=40-59, BMI_group=Overweight" = "Age 40 to 59, Overweight",
+    "age_group=60-79, BMI_group=Overweight" = "Age 60 to 79, Overweight",
+    "age_group=>=80, BMI_group=Overweight" = "Age 80 and above, Overweight"
+)
