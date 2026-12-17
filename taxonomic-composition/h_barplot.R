@@ -1,27 +1,36 @@
+suppressPackageStartupMessages({
+    library(dplyr)
+    library(tidyr)
+    library(tibble)
+    library(readr)
+    library(ggplot2)
+    library(ggh4x)
+    library(scales)
+    library(RColorBrewer)
+})
+
 #! ————————————————————————————————————————————————————————————
 #! USER SETTINGS
 #! ————————————————————————————————————————————————————————————
-# input files and columns name
-taxa_profile    <- as.data.frame(read_csv("~/Microbiome-Visualization/dataset/metaphlan/taxonomic_profile_c.csv", show_col_types = FALSE))
+# input files path, their columns name, output folder path
+taxa_file       <- "~/Microbiome-Visualization/dataset/metaphlan/taxonomic_profile_c.csv"
 taxa_col        <- "class"                          # column name of taxa in taxonomic profile
-metadata        <- as.data.frame(read_csv("~/Microbiome-Visualization/dataset/metadata/metadata_cleaned.csv", show_col_types = FALSE))
+metadata_file   <- "~/Microbiome-Visualization/dataset/metadata/metadata_cleaned.csv"
 sample_col      <- "subject_id"                     # column name of sample id in metadata
+output_path     <- "~/Microbiome-Visualization/taxonomic-composition/img"
 
 # compulsory to provide
-plot_title      <- "Taxonomic Composition by\nToxicity Above Zero and Performance Status"
-group_cols      <- c("toxicity_above_zero", "performance_status")   # col 1 = panel columns, col 2 and 3 = panels within a column
-dim             <- c(4, 2)                          # number of row, col
-ptitle_map <- c(                                    # column-based arrangement of panels
-    "toxicity_above_zero=TRUE, performance_status=0"  = "Toxicity Above Zero, Fully Active",
-    "toxicity_above_zero=TRUE, performance_status=1"  = "Toxicity Above Zero, Light Activity",
-    "toxicity_above_zero=TRUE, performance_status=2"  = "Toxicity Above Zero, Limited Mobility",
-    "toxicity_above_zero=TRUE, performance_status=3"  = "Toxicity Above Zero, Severe Disability",
-    "toxicity_above_zero=FALSE, performance_status=0" = "Toxicity Zero, Fully Active",
-    "toxicity_above_zero=FALSE, performance_status=1" = "Toxicity Zero, Light Activity",
-    "toxicity_above_zero=FALSE, performance_status=2" = "Toxicity Zero, Limited Mobility",
-    "toxicity_above_zero=FALSE, performance_status=3" = "Toxicity Zero, Severe Disability"
-) # use "<blank>" = "" to insert an empty panel
-output_file     <- "~/Microbiome-Visualization/taxonomic-composition/img/toxicity_performance_hbar.png"
+plot_title      <- "Taxonomic Composition by\n"
+group_cols      <- c("", "") # grouping column(s) from metadata
+dim             <- c(, )  # (row, col)
+ptitle_map      <- c(  # column-based arrangement of panels
+    "" = "",
+)
+# "a=TRUE, b=TRUE" = "Both A and B",
+# "a=TRUE, b=FALSE" = "A only",
+# "a=FALSE, b=TRUE" = "B only",
+# "a=FALSE, b=FALSE" = "None"
+# "<blank>" = ""                                    # insert an empty panel
 
 # customizable settings
 drop_na          <- TRUE                            # TRUE removes samples with NA in grouping columns
@@ -31,11 +40,10 @@ other_label      <- "Other"                         # label name for taxa below 
 xtitle           <- "Relative Abundance (%)"        # x-axis title
 ytitle           <- "Sample"                        # y-axis title
 legend_title     <- "Taxonomy Class"
-xlab             <- c(0, 25, 50, 75, 100)           # x-axis labels
+xlab             <- c(0, 20, 40, 60, 80, 100)       # x-axis labels
 output_dpi       <- 300
 
-# font size / layout settings
-unit_in      <- 0.1                                 # inches per layout unit
+# font / bar settings
 font_family  <- "serif"                             # font type e.g. "sans"
 pltitle_size <- 42                                  # plot title font size
 ptitle_size  <- 22                                  # panel title font size
@@ -45,10 +53,15 @@ ytitle_size  <- 18                                  # y-axis title font size
 ylab_size    <- 12                                  # y-axis labels font size
 lgtitle_size <- 24                                  # legend title font size
 lglab_size   <- 22                                  # legend labels font size
+bar_h        <- 2                                   # height of a bar
+bar_len      <- 80                                  # length of a bar (0-100)%
 
 #! ————————————————————————————————————————————————————————————
 #! DATA VALIDATION
 #! ————————————————————————————————————————————————————————————
+taxa_profile    <- as.data.frame(read_csv(taxa_file, show_col_types = FALSE))
+metadata        <- as.data.frame(read_csv(metadata_file, show_col_types = FALSE))
+
 stopifnot(
     exists("taxa_profile"),                                         # taxonomic profile provided must exist
     !anyNA(taxa_profile[[taxa_col]]),                               # taxa column must have no NA
@@ -154,6 +167,8 @@ names(panel_data) <- panels$label[panels$has_bar]                   # set row na
 #! ————————————————————————————————————————————————————————————
 #! CALCULATION OF LAYOUT (MARGIN, PADDING, WIDTH, HEIGHT, LENGTH)
 #! ————————————————————————————————————————————————————————————
+unit_in      <- 0.1                                 # inches per layout unit
+
 # functions
 text_len <- function(s, pt, face = 1) {                             # to calculate the width of the longest string, in inches
     pdf(NULL); on.exit(dev.off())                                   # measure on a temporary device
@@ -189,14 +204,10 @@ ytitle_len  <- pt2u(ytitle_size)                                    # y-axis tit
 # axes labels
 ylab_gap    <- 2                                                    # gap between bars and sample names
 ylab_len    <- text_u(unlist(lapply(panel_data, `[[`, "order"), use.names = FALSE), ylab_size)   # width of the longest sample name
-xlab_gap    <- 1                                                    # gap between tick and percentage labels
-xlab_h      <- ceiling(pt2u(xlab_size)) + xlab_gap                  # height taken by percentage labels
+xlab_gap    <- 0.5                                                  # gap between tick and x-axis labels
+xlab_h      <- ceiling(pt2u(xlab_size)) + xlab_gap                  # height of x-axis labels
 xlab_right  <- text_u("100", xlab_size) / 2                         # extra padding to display last x-axis label in full
 xtick_h     <- 1                                                    # length of tick
-
-# bars
-bar_h       <- 2                                                    # height of one bar slot (one sample), parallel to y-axis
-bar_len     <- 60                                                   # length of bar (0-100%), parallel to x-axis; also the panel length
 
 # panel title (ptitle)
 ptitle_m    <- 3                                                    # margin above and below
@@ -263,7 +274,7 @@ panels <- panels |>
            ptitle_x  = (bar_x0 + bar_x1) / 2,                       # title centred in panel
            ptitle_y = bar_y1 + ptitle_m,
            xtitle_x  = ptitle_x,                                   # x centre of the x-axis title
-           xtitle_y  = bar_y0 - xtick_h - xlab_gap - xlab_h - xtitle_h / 2, # y of the x-axis title
+           xtitle_y  = bar_y0 - xtick_h - xlab_gap - xlab_h - xtitle_h, # y of the x-axis title
            ytitle_x  = panel_x0 + ytitle_len / 2,                  # x centre of the y-axis title
            ytitle_y  = bar_y0 + bars_h / 2)                        # y centre of the y-axis title
 
@@ -352,7 +363,7 @@ p <- ggplot() +
 
 # save plot as image
 ggsave(
-    filename  = output_file,
+    filename = file.path(output_path, paste0(paste(group_cols, collapse = "_"), ".png")),
     plot      = p,
     width     = (plot_w + 3 * plot_m) * unit_in + lg_w,             # content, margins and legend
     height    = (plot_h + 3 * plot_m) * unit_in + pltitle_size * 1.2 / 72,    # content, margins and title
