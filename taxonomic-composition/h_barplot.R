@@ -20,11 +20,12 @@ sample_col      <- "subject_id"                     # column name of sample id i
 output_path     <- "~/Microbiome-Visualization/taxonomic-composition/img"
 
 # compulsory to provide
-plot_title      <- "Taxonomic Composition by\n"
-group_cols      <- c("", "") # grouping column(s) from metadata
-dim             <- c(, )  # (row, col)
-ptitle_map      <- c(  # column-based arrangement of panels
-    "" = "",
+plot_title      <- "Taxonomic Composition by \n"
+group_cols      <- c("", "")    # grouping column(s) from metadata
+dim             <- c(, )        # number of row, col
+ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
+    "",
+    ""
 )
 # "a=TRUE, b=TRUE" = "Both A and B",
 # "a=TRUE, b=FALSE" = "A only",
@@ -362,7 +363,7 @@ p <- ggplot() +
 
 # save plot as image
 ggsave(
-    filename = file.path(output_path, paste0(paste(group_cols, collapse = "_"), "_hbar.png")),
+    filename = file.path(output_path, paste0(tolower(paste(group_cols, collapse = "_")), "_hbar.png")),
     plot      = p,
     width     = (plot_w + 3 * plot_m) * unit_in + lg_w,             # content, margins and legend
     height    = (plot_h + 3 * plot_m) * unit_in + pltitle_size * 1.2 / 72,    # content, margins and title

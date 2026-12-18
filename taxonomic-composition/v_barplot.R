@@ -20,14 +20,12 @@ sample_col      <- "subject_id"                     # column name of sample id i
 output_path     <- "~/Microbiome-Visualization/taxonomic-composition/img"
 
 # compulsory to provide
-plot_title      <- "Taxonomic Composition by RECIST\n(Response Evaluation Criteria in Solid Tumor)"
-group_cols      <- c("RECIST") # grouping column(s) from metadata
-dim             <- c(2, 2)                          # number of row, col
+plot_title      <- "Taxonomic Composition by \n"
+group_cols      <- c("", "")    # grouping column(s) from metadata
+dim             <- c(, )        # number of row, col
 ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
-    "RECIST=CR"  = "Complete Response (CR)",
-    "RECIST=PR"  = "Partial Response (PR)",
-    "RECIST=SD"  = "Stable Disease (SD)",
-    "RECIST=PD"  = "Progressive Disease (PD)"
+    "",
+    ""
 )
 # "a=TRUE, b=TRUE" = "Both A and B",
 # "a=TRUE, b=FALSE" = "A only",
@@ -246,6 +244,7 @@ panels <- panels |>
 plot_m      <- 8                                                    # margin between panels in a row and between rows
 plot_h      <- sum(panels$row_h[!duplicated(panels$row)]) + (dim[1] - 1) * plot_m   # tallest row stack sets figure height
 plot_w      <- max(tapply(panels$panel_w, panels$row, sum)) + (dim[2] - 1) * plot_m # widest row sets figure width
+row_w <- tapply(panels$panel_w, panels$row, sum) + (tapply(panels$panel_w, panels$row, length) - 1) * plot_m   # width of each row, including gaps
 
 # legend
 lg_wrap     <- scales::label_wrap(22)                               # wrap long legend labels, maximum n char per line
@@ -276,7 +275,8 @@ to_long <- function(m, k) {                                         # convert a 
 panels <- panels |>
     arrange(row, col) |>                                            # arrange panels by row, then column
     group_by(row) |>                                                # group by row to prepare for width calculation
-    mutate(panel_x0 = lag(cumsum(panel_w + plot_m), default = 0)) |>  # left edge: panel widths and gaps to the left
+    mutate(panel_x0 = lag(cumsum(panel_w + plot_m), default = 0) +   # left edge: panel widths and gaps to the left
+                      (plot_w - row_w[as.character(row[1])]) / 2) |>  # shift the row to the centre
     ungroup() |>
     mutate(panel_y1 = plot_h - vapply(row, function(r) sum((row_h + plot_m)[!duplicated(row) & row < r]), numeric(1)),  # top edge: plot height minus rows above
            bar_y1   = panel_y1 - row_title_h,                       # top of bar area, shared by the row
@@ -288,7 +288,7 @@ panels <- panels |>
            ytitle_x = panel_x0 + left_pad + ytitle_w / 2,           # x centre of the y-axis title
            ytitle_y = bar_y0 + bar_h / 2,                           # y centre of the y-axis title
            xtitle_x = ptitle_x,                                     # x centre of the x-axis title
-           xtitle_y = bar_y0 - xlab_gap - xlab_h - xtitle_h / 2)    # y of the x-axis title
+           xtitle_y = bar_y0 - xlab_gap - xlab_h - xtitle_h / 2)   # y of the x-axis title
 
 # samples layout: within a panel
 samples <- bind_rows(lapply(names(panel_data), function(k) {
@@ -376,7 +376,7 @@ p <- ggplot() +
 
 # save plot as image
 ggsave(
-    filename  = file.path(output_path, paste0(paste(group_cols, collapse = "_"), "_vbar.png")),
+    filename = file.path(output_path, paste0(tolower(paste(group_cols, collapse = "_")), "_vbar.png")),
     plot      = p,
     width     = (plot_w + 3 * plot_m) * unit_in + lg_w,             # content, margins and legend
     height    = (plot_h + 3 * plot_m) * unit_in + pltitle_size * 1.2 / 72,    # content, margins and title
