@@ -49,3 +49,16 @@ ptitle_map      <- c(                               # top to bottom, left to rig
     "age_group=60-79, BMI_group=Overweight" = "Age 60 to 79, Overweight",
     "age_group=>=80, BMI_group=Overweight" = "Age 80 and above, Overweight"
 )
+
+# compulsory to provide
+plot_title      <- "Taxonomic Composition by \nUse of PPI (Proton Pump Inhibitors) and Steroids"
+group_cols      <- c("PPI", "steroids") # grouping column(s) from metadata
+dim             <- c(2, 3)                          # number of row, col
+ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
+    "PPI=TRUE, steroids=TRUE"  = "Both PPI and Steroids",
+    "PPI=TRUE, steroids=FALSE"  = "PPI only",
+    "PPI=FALSE, steroids=TRUE"  = "Steroids only",
+    "PPI=FALSE, steroids=FALSE"  = "None",
+    "<blank>" = "",
+    "<blank>" = ""
+)
