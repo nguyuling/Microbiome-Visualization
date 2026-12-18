@@ -1,204 +1,197 @@
 suppressPackageStartupMessages({
-    library(dplyr)
-    library(tidyr)
-    library(tibble)
-    library(readr)
-    library(ggplot2)
-    library(ggh4x)
-    library(scales)
-    library(RColorBrewer)
+    library(dplyr)          # data manipulation
+    library(tidyr)          # pivot_longer(), crossing()
+    library(tibble)         # tibble(), rownames_to_column()
+    library(readr)          # read_csv()
+    library(ggplot2)        # plotting
+    library(ggh4x)          # extra ggplot2 helpers
+    library(scales)         # label_wrap()
+    library(RColorBrewer)   # colour palettes
 })
 
 #! ————————————————————————————————————————————————————————————
 #! USER SETTINGS
 #! ————————————————————————————————————————————————————————————
-plot_title      <- "Taxonomic Composition by Antibiotics Use" # use /n for line break
-group_cols      <- c("antibiotics_current_use")   # max 3 grouping columns from metadata
-output_file     <- "~/Microbiome-Visualization/taxonomic-composition/img/antibiotics_vbar.png"
-taxa_profile    <- as.data.frame(read_csv("~/Microbiome-Visualization/dataset/metaphlan/taxonomic_profile_c.csv", show_col_types = FALSE))
-metadata        <- as.data.frame(read_csv("~/Microbiome-Visualization/dataset/metadata/metadata_cleaned.csv", show_col_types = FALSE))
-taxa_col        <- as.character(taxa_profile[[1]])  # column name of taxa in taxonomic profile
+# input files path, their columns name, output folder path
+taxa_file       <- "~/Microbiome-Visualization/dataset/metaphlan/taxonomic_profile_c.csv"
+taxa_col        <- "class"                          # column name of taxa in taxonomic profile
+metadata_file   <- "~/Microbiome-Visualization/dataset/metadata/metadata_cleaned.csv"
 sample_col      <- "subject_id"                     # column name of sample id in metadata
+output_path     <- "~/Microbiome-Visualization/taxonomic-composition/img"
+
+# compulsory to provide
+plot_title      <- "Taxonomic Composition by RECIST\n(Response Evaluation Criteria in Solid Tumor)"
+group_cols      <- c("RECIST") # grouping column(s) from metadata
+dim             <- c(2, 2)                          # number of row, col
+ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
+    "RECIST=CR"  = "Complete Response (CR)",
+    "RECIST=PR"  = "Partial Response (PR)",
+    "RECIST=SD"  = "Stable Disease (SD)",
+    "RECIST=PD"  = "Progressive Disease (PD)"
+)
+# "a=TRUE, b=TRUE" = "Both A and B",
+# "a=TRUE, b=FALSE" = "A only",
+# "a=FALSE, b=TRUE" = "B only",
+# "a=FALSE, b=FALSE" = "None"
+# "<blank>" = ""                                    # insert an empty panel
 
 # customizable settings
-panel_title_override <- c(
-    "antibiotics_current_use=TRUE"  = "Yes",
-    "antibiotics_current_use=FALSE"  = "No"
-)
-# panel_title_override <- character(0)                # default panel arrangement and title (testing)
-# panel_title_override <- c(                          # custom panel arrangement and title
-#   "a=TRUE, b=TRUE"   = "A & B",
-#   "a=TRUE, b=FALSE"  = "A only",
-#   "a=FALSE, b=TRUE"  = "B only",
-#   "a=FALSE, b=FALSE" = "None"
-# )
 drop_na          <- TRUE                            # TRUE removes samples with NA in grouping columns
-show_sample_size <- FALSE                           # TRUE appends (n = ...) to each panel title
+show_sample_size <- FALSE                           # TRUE appends (n = sample_size) to each panel title
 top_n            <- 10                              # showing top n taxa only, the rest collapsed to other
 other_label      <- "Other"                         # label name for taxa below top_n
-ytitle           <- "Relative Abundance (%)"        # y-axis title (left, rotated)
 xtitle           <- "Sample"                        # x-axis title (bottom)
+ytitle           <- "Relative Abundance (%)"        # y-axis title (left, rotated)
 legend_title     <- "Taxonomy Class"
+ylab             <- c(0, 20, 40, 60, 80, 100)       # y-axis labels
 output_dpi       <- 300
 
-# font size / layout settings
-unit_in      <- 0.1                                 # inches per layout unit
-font_family  <- "serif"
+# font / bar settings
+font_family  <- "serif"                             # font type e.g. "sans"
 pltitle_size <- 42                                  # plot title font size
 ptitle_size  <- 22                                  # panel title font size
-xtitle_size  <- 18                                  # x-axis title font size
-xlab_size    <- 12                                  # x-axis labels font size
-ytitle_size  <- 18                                  # y-axis title font size
-ylab_size    <- 12                                  # y-axis labels font size
+xtitle_size  <- 18                                  # x-axis title font size (Sample)
+xlab_size    <- 12                                  # x-axis labels font size (sample names)
+ytitle_size  <- 18                                  # y-axis title font size (Relative Abundance)
+ylab_size    <- 12                                  # y-axis labels font size (percentages)
 lgtitle_size <- 24                                  # legend title font size
 lglab_size   <- 22                                  # legend labels font size
+bar_w        <- 2                                   # width of a bar slot (one sample), parallel to x-axis
+bar_h        <- 80                                  # height of a bar (0-100)%, parallel to y-axis
 
 #! ————————————————————————————————————————————————————————————
 #! DATA VALIDATION
 #! ————————————————————————————————————————————————————————————
+taxa_profile    <- as.data.frame(read_csv(taxa_file, show_col_types = FALSE))
+metadata        <- as.data.frame(read_csv(metadata_file, show_col_types = FALSE))
+
 stopifnot(
     exists("taxa_profile"),                                         # taxonomic profile provided must exist
-    !anyNA(taxa_col),                                               # taxa column must have no NA
-    !anyDuplicated(taxa_col),                                       # no duplicated taxa
+    !anyNA(taxa_profile[[taxa_col]]),                               # taxa column must have no NA
+    !anyDuplicated(taxa_profile[[taxa_col]]),                       # no duplicated taxa
     exists("metadata"),                                             # metadata provided must exist
     !anyNA(metadata[[sample_col]]),                                 # sample column must have no NA
     !anyDuplicated(metadata[[sample_col]]),                         # no duplicated sample id
     length(group_cols) >= 1,                                        # at least 1 grouping column
     length(group_cols) <= 3,                                        # at most 3 grouping columns
-    all(group_cols %in% colnames(metadata))                         # grouping column(s) must exist in metadata
+    all(group_cols %in% colnames(metadata)),                        # grouping column(s) must exist in metadata
+    length(dim) == 2,                                               # dim must be c(rows, columns)
+    all(dim >= 1),                                                  # at least 1 row and 1 column
+    all(dim == round(dim)),                                         # dim in whole numbers only
+    length(ptitle_map) > 0,                                         # panel titles are compulsory
+    !anyDuplicated(names(ptitle_map)[names(ptitle_map) != "<blank>"])   # no non-blank panel titles may appear twice
 )
+
+if (length(ptitle_map) != dim[1] * dim[2]) {                        # total panels must be same with dimensions (n x m)
+    stop("ptitle_map has ", length(ptitle_map), " entries but dim = c(", dim[1], ", ", dim[2],
+         ") has ", dim[1] * dim[2], " cells",
+         if (length(ptitle_map) > dim[1] * dim[2]) " (too many entries)" else " (too few entries)")
+}
 
 #! ————————————————————————————————————————————————————————————
 #! PREPARE TAXONOMY & METADATA
 #! ————————————————————————————————————————————————————————————
-metadata <- metadata |> select(all_of(c(sample_col, group_cols)))   # keep only sample id and group columns
-if (drop_na) {                                                      # if set to TRUE
-    metadata <- metadata |> drop_na(all_of(group_cols))             # remove rows with NA in grouping columns
-}
-
-taxa_mat <- as.matrix(taxa_profile[, -1, drop = FALSE])             # relative abundances as matrix
+# taxonomy profile matrix
+taxa_mat <- taxa_profile |>
+    tibble::column_to_rownames(taxa_col) |>                         # convert taxa to rowname
+    as.matrix()                                                     # convert to matrix
 mode(taxa_mat) <- "numeric"                                         # ensure relative abundances are numeric
-rownames(taxa_mat) <- taxa_col                                      # assign taxa name to each row
-key <- intersect(colnames(taxa_mat), metadata[[sample_col]])        # samples present in both tables
-metadata <- metadata[match(key, metadata[[sample_col]]), , drop = FALSE]   # same sample order in both tables
-taxa_mat <- taxa_mat[, key, drop = FALSE]                           # keep only matched samples
 
-metadata$panel_label <- do.call(                                    # panel label, e.g. "toxicity_above_zero=TRUE, performance_status=0"
-    paste,                                                          # join the label parts
-    c(lapply(group_cols, function(g) paste0(g, "=", metadata[[g]])), sep = ", ")
+# metadata dataframe
+metadata <- metadata |> select(all_of(c(sample_col, group_cols)))   # keep only sample id and group columns
+if (drop_na) metadata <- metadata |> drop_na(all_of(group_cols))    # TRUE remove rows with NA values in grouping columns
+
+# clean unmatched samples
+ids <- intersect(colnames(taxa_mat), metadata[[sample_col]])        # the foreign key that links metadata and taxa profile
+metadata <- metadata[match(ids, metadata[[sample_col]]), , drop = FALSE]   # clean metadata to keep only rows with matched id
+taxa_mat <- taxa_mat[, ids, drop = FALSE]                           # clean taxa to keep only rows with matched id
+
+# generate label for each sample using the grouping col = its value
+metadata$panel_label <- do.call(
+    paste,                                                          # join the label
+    c(lapply(group_cols, function(g) paste0(g, "=", metadata[[g]])), sep = ", ") # generate panel_label
 )
 
 #! ————————————————————————————————————————————————————————————
 #! ARRANGE PANELS, COLLAPSED TAXA, SAMPLES WITHIN PANEL
 #! ————————————————————————————————————————————————————————————
-panel_info <- metadata |>
-    distinct(across(all_of(c("panel_label", group_cols))))          # one row per panel with its group values
-all_panels <- panel_info$panel_label                                # all panel labels
+# every possible panel label, built from the levels of each grouping column
+labels_possible <- do.call(expand.grid, c(                          # all possible panel labels
+    lapply(group_cols, function(g) sort(unique(as.character(metadata[[g]])))),  # sorted levels of each column
+    stringsAsFactors = FALSE)) |>
+    (\(combos) do.call(paste, c(lapply(seq_along(group_cols),       # label each combination
+        function(i) paste0(group_cols[i], "=", combos[[i]])), sep = ", ")))()
 
-# default sort of a grouping column's values
-rank_panels <- function(g) {                                        # rank each panel by its value in column g
-    x  <- metadata[[g]]
-    lv <- if (is.factor(x)) {                                       # factor: level order
-        levels(droplevels(x))
-    } else if (is.logical(x)) {                                     # logical: TRUE before FALSE
-        as.character(sort(unique(x[!is.na(x)]), decreasing = TRUE))
-    } else if (is.numeric(x)) {                                     # numeric: numeric order
-        as.character(sort(unique(x[!is.na(x)])))
-    } else {                                                        # character: alphabetical
-        sort(unique(as.character(x[!is.na(x)])))
-    }
-    pos <- match(as.character(panel_info[[g]]), lv)                 # position of each panel's value
-    pos[is.na(pos)] <- length(lv) + 1                               # unknown values go last
-    pos
+# check ptitle_map labels against the data
+labels_real    <- names(ptitle_map)[names(ptitle_map) != "<blank>"] # all non-blank label in ptitle_map
+labels_unknown <- setdiff(labels_real, labels_possible)             # label that matches no possible panel
+if (length(labels_unknown) > 0) {                                   # if unknown label
+    stop("ptitle_map has unknown label (check spelling):\n  ", paste(labels_unknown, collapse = "\n  "))   # flag a typo
+}
+labels_missing <- setdiff(unique(metadata$panel_label), labels_real)    # panels with samples but no matching label
+if (length(labels_missing) > 0) {                                   # if missing label
+    stop("ptitle_map is missing these panels (they have samples):\n  ", paste(labels_missing, collapse = "\n  "))
+}
+labels_zero <- setdiff(labels_real, unique(metadata$panel_label))   # valid label with 0 samples
+if (length(labels_zero) > 0) {                                      # panel is left blank
+    message("ptitle_map label with no samples are left blank: ", paste(labels_zero, collapse = ", "))
 }
 
-if (length(panel_title_override) > 0) {                             # user-customised order and titles
-    missing_keys <- setdiff(all_panels, names(panel_title_override))    # panels without a key
-    extra_keys   <- setdiff(names(panel_title_override), all_panels)    # keys matching no panel
-    if (length(missing_keys) > 0) {                                 # all or none
-        stop("panel_title_override is missing these panels (provide all or none):\n  ",
-             paste(missing_keys, collapse = "\n  "))
-    }
-    if (length(extra_keys) > 0) {                                   # ignore stale keys, but tell the user
-        warning("panel_title_override keys not found in data (ignored): ",
-                paste(extra_keys, collapse = ", "))
-    }
-    ov_pos        <- match(all_panels, names(panel_title_override)) # override position of each panel
-    col_of_panel  <- as.character(panel_info[[group_cols[1]]])      # row value of each panel
-    ov_col_levels <- unique(col_of_panel[order(ov_pos)])            # row order from the override
-    first_key     <- match(col_of_panel, ov_col_levels)             # row rank from the override
-    within_keys   <- list(ov_pos)                                   # position within a row from the override
-} else {                                                            # default sort
-    first_key   <- rank_panels(group_cols[1])                       # rows by the default sort of column 1
-    within_keys <- lapply(group_cols[-1], rank_panels)              # then columns 2 and 3 inside each row
-}
+# panel title, row and col position (row first, counted from top left)
+panels <- tibble(
+    label       = names(ptitle_map),                                # group_col=value
+    ptitle      = unname(ptitle_map),                               # customed panel title
+    row         = (seq_along(label) - 1) %/% dim[2] + 1,            # row position, counted from top
+    col         = (seq_along(label) - 1) %%  dim[2] + 1,            # column position, counted from left
+    sample_size = coalesce(as.integer(table(metadata$panel_label)[label]), 0L)
+) |>
+    mutate(has_bar = label != "<blank>" & sample_size > 0)          # TRUE only for panels with sample size > 0
 
-panel_order     <- do.call(order, c(list(first_key), within_keys))  # final panel order
-panel_title     <- all_panels[panel_order]                          # panel labels in drawing order
-n_panels        <- length(panel_title)                              # number of panels
-first_col_value <- as.character(panel_info[[group_cols[1]]][panel_order])  # row value of each panel
-row_levels      <- unique(first_col_value)                          # rows, in order
-n_rows          <- length(row_levels)                               #! number of rows
-row_pos         <- match(first_col_value, row_levels)               #! row number of each panel
-col_pos         <- ave(seq_len(n_panels), row_pos, FUN = seq_along) #! position within its row
-
-panel_sample_size <- metadata |>
-    dplyr::count(panel = panel_label, name = "sample_size") |>      # count sample size of each panel
-    dplyr::arrange(match(panel, panel_title))                       # arrange in same order as panel_title
-n_bar       <- as.numeric(panel_sample_size$sample_size)            # number of bars per panel
-
-# collapse rare taxa to other
-top_taxa        <- head(names(sort(rowSums(taxa_mat), decreasing = TRUE)), top_n)  # top n taxa across all samples
-legend_labels   <- c(top_taxa, other_label)                         # all displayable taxa labels
-
-collapse_group  <- function(p) {                                    # collapse one panel's taxa
-    ids         <- metadata[[sample_col]][metadata$panel_label == p] # samples in this panel
-    taxa        <- taxa_mat[, ids, drop = FALSE]                    # their abundances
-    taxa_labels <- ifelse(rownames(taxa) %in% top_taxa, rownames(taxa), other_label)  # rename non-top taxa to other
-    prop.table(rowsum(taxa, taxa_labels), 2)                        # sum groups, each sample sums to 1
-}
-taxa_by_panel <- setNames(lapply(panel_title, collapse_group), panel_title)
-
-# order samples within panel by similarity (Bray-Curtis)
-order_samples <- function(p) {
+# per-panel data: collapsed taxa matrix and clustered sample order
+top_taxa      <- head(names(sort(rowSums(taxa_mat), decreasing = TRUE)), top_n)  # top n taxa across all samples
+legend_labels <- c(top_taxa, other_label)                           # all displayable taxa labels
+panel_data <- lapply(panels$label[panels$has_bar], function(p) {
     ids <- metadata[[sample_col]][metadata$panel_label == p]        # samples in this panel
-    if (length(ids) < 2) return(ids)                                # one sample: nothing to order
-    distance <- dist(t(taxa_mat[, ids, drop = FALSE]), method = "manhattan") / 2  # pairwise distance
-    cluster  <- hclust(distance, method = "average")                # hierarchical clustering
-    ids[cluster$order]                                              # samples in clustered order
-}
-sample_order_by_panel <- setNames(lapply(panel_title, order_samples), panel_title)
+    relab <- taxa_mat[, ids, drop = FALSE]                          # their relative abundances
+    taxa_labels <- ifelse(rownames(relab) %in% top_taxa, rownames(relab), other_label)  # rename rare taxa to other
+    taxa <- prop.table(rowsum(relab, taxa_labels), 2)               # collapsed taxa composition, each sample sums to 1
 
-# set panel title
-ptitle <- panel_title                                               # default title is the panel label
-if (show_sample_size) {                                             # if TRUE, append sample size
-    ptitle <- paste0(panel_title, " (n = ", n_bar, ")")
-}
-custom <- unname(panel_title_override[panel_title])                 # user title for each panel, if any
-ptitle <- ifelse(is.na(custom), ptitle, custom)                     # use user title if given
+    if (length(ids) < 2) {                                          # one sample: nothing to order
+        order <- ids
+    } else {
+        distance <- dist(t(taxa_mat[, ids, drop = FALSE]), method = "manhattan") / 2  # pairwise distance
+        cluster  <- hclust(distance, method = "average")            # hierarchical clustering
+        order <- ids[cluster$order]                                 # samples in clustered order for each panel
+    }
+    list(taxa = taxa, order = order)                                # return both taxa relab and sample order as lists for each panel
+})
+names(panel_data) <- panels$label[panels$has_bar]                   # set row name using non-blank panel labels
 
 #! ————————————————————————————————————————————————————————————
 #! CALCULATION OF LAYOUT (MARGIN, PADDING, WIDTH, HEIGHT, LENGTH)
 #! ————————————————————————————————————————————————————————————
+unit_in      <- 0.1                                 # inches per layout unit
+
 # functions
 text_len <- function(s, pt, face = 1) {                             # to calculate the width of the longest string, in inches
-    pdf(NULL); on.exit(dev.off())
+    pdf(NULL); on.exit(dev.off())                                   # measure on a temporary device
     max(vapply(s, function(x) grid::convertWidth(
         grid::grobWidth(grid::textGrob(x, gp = grid::gpar(fontsize = pt, fontface = face, fontfamily = font_family))),
         "in", valueOnly = TRUE), numeric(1)))
 }
 
 text_u <- function(s, pt, face = 1)                                 # to calculate the width of the longest string, in units
-    ceiling(text_len(s, pt, face) / unit_in)   
+    ceiling(text_len(s, pt, face) / unit_in)
 
-pt2u   <- function(pt) pt / 72 / unit_in                            # to convert font size from points to layout units
+pt2u <- function(pt) pt / 72 / unit_in                              # to convert font size from points to layout units
 
-wrap_title <- function(s, max_u) {                                  # to wrap panel title after reaching maximum width, no line limit
+wrap_title <- function(s, max_u) {                                  # to wrap panel title so each line fits within max_u, no line limit
+    if (!nzchar(s)) return("")                                      # blank panel has no title
     words <- strsplit(s, " ", fixed = TRUE)[[1]]                    # split title into words
     lines <- words[1]                                               # start the first line
     for (w in words[-1]) {                                          # add each remaining word
         cand <- paste(lines[length(lines)], w)                      # try adding to the current line
-        if (text_u(cand, ptitle_size, 2) <= max_u) {                  # if fits, extend the line
+        if (text_u(cand, ptitle_size, 2) <= max_u) {                # if fits, extend the line
             lines[length(lines)] <- cand
         } else {                                                    # if not fit, start a new line
             lines <- c(lines, w)
@@ -208,52 +201,56 @@ wrap_title <- function(s, max_u) {                                  # to wrap pa
 }
 
 # axes title
-xtitle_h    <- pt2u(xtitle_size)                                    # x-axis title height
-ytitle_w    <- pt2u(xtitle_size)                                    # y-axis title width
+xtitle_h    <- pt2u(xtitle_size)                                    # x-axis title height (below bars)
+ytitle_w    <- pt2u(ytitle_size)                                    # y-axis title width (rotated, left of labels)
 
-#! axes labels
+# axes labels
 xlab_gap    <- 2                                                    # gap between bars and rotated sample names
-xlab_w      <- text_u(unlist(sample_order_by_panel, use.names = FALSE), xlab_size)  # width of the longest x-axis labels
-xlab_h      <- ceiling(xlab_w * sin(pi / 3)) + xlab_gap             # height taken by rotated x-axis labels
-ylab_gap    <- 1                                                    # gap between tick and y-axis labels
-ylab_w      <- text_u("100", ylab_size) + ylab_gap                  # width of the longest y-axis labels
-ytick_len   <- 1                                                  # length of tick
+xlab_len    <- text_u(unlist(lapply(panel_data, `[[`, "order"), use.names = FALSE), xlab_size)  # width of the longest sample name
+xlab_h      <- ceiling(xlab_len * sin(pi / 3))                      # height taken by rotated sample names (60 degrees)
+ylab_gap    <- 1                                                    # gap between tick and percentage labels
+ylab_w      <- text_u("100", ylab_size)                             # width of the longest percentage label
+ytick_w     <- 1                                                    # length of tick
 
-#! vertical stacked bars
-bar_w       <- 2                                                    # width of a bar (same across bars)
-bar_h       <- 60                                                   # height of a bar (same across bars)
-bars_w      <- n_bar * bar_w                                        # total width of all bars
-
-#! panel title (ptitle)
+# panel title (ptitle)
 ptitle_m    <- 3                                                    # margin above and below
-ptitle_overflow <- 14                                               # max panel title overflow to each side (in case of panel_title > bars_w), in units
+ptitle_overflow <- 14                                               # allowed title overflow to each side of the bars, in units
 ptitle_line_h <- pt2u(ptitle_size) * 0.95                           # height of one title line
-ptitle_line <- unname(Map(wrap_title, ptitle, bars_w + 2 * ptitle_overflow))    # wrap to bars plus allowed overflow
-ptitle_n    <- lengths(ptitle_line)                                 # number of lines of each panel title
-ptitle_lines <- vapply(ptitle_line, paste, character(1), collapse = "\n")   # panel title with line breaks
-ptitle_w    <- vapply(ptitle_line, function(l) text_u(l, ptitle_size, 2), numeric(1)) # width of the widest panel title line, in units
-ptitle_h    <- ptitle_m + as.numeric(tapply(ptitle_n, row_pos, max)) * ptitle_line_h + ptitle_m  # height of the highest panel title strip
 
-#! panel width
-y_axis_w    <- ytitle_w + ylab_w + ylab_gap + ytick_len             # y-axis block
-left_pad    <- pmax(0, ptitle_w / 2 - y_axis_w - bars_w / 2)        # extra space left, only if title overflows
-right_pad   <- pmax(0, ptitle_w / 2 - bars_w / 2)                   # extra space right, only if title overflows
-panel_w     <- left_pad + y_axis_w + bars_w + right_pad             # full panel width
+# panel height and width (bars set the length, titles set the overflow)
+x_axis_h    <- xlab_gap + xlab_h + xtitle_h                         # height of x-axis title, labels, gap
+y_axis_w    <- ytitle_w + ylab_w + ylab_gap + ytick_w               # width of y-axis title, labels, ticks, gap
 
-#! panel height
-x_axis_h    <- xlab_gap + xlab_h + xtitle_h                         # names, x-axis title
-panel_h     <- ptitle_h + bar_h + x_axis_h                          # full height of each row
+# panels layout settings
+panels <- panels |>
+    mutate(bars_w     = sample_size * bar_w,                        # total width of bars in the panel
+           title_wrap = vapply(Map(wrap_title,
+                                   case_when(!has_bar ~ "",          # exclude panel that has no bar
+                                             show_sample_size ~ paste0(ptitle, " (n = ", sample_size, ")"),
+                                             TRUE ~ ptitle),
+                                   bars_w + 2 * ptitle_overflow),   # wrap each title to bars plus allowed overflow
+                               paste, character(1), collapse = "\n"),  # title with line breaks
+           title_w    = vapply(strsplit(title_wrap, "\n", fixed = TRUE),
+                               function(l) if (length(l)) text_u(l, ptitle_size, 2) else 0, numeric(1)),  # widest title line
+           title_h    = ptitle_m + lengths(strsplit(title_wrap, "\n", fixed = TRUE)) * ptitle_line_h + ptitle_m,  # title strip height
+           left_pad   = pmax(0, title_w / 2 - y_axis_w - bars_w / 2),  # extra space left, only if title overflows
+           right_pad  = pmax(0, title_w / 2 - bars_w / 2),          # extra space right, only if title overflows
+           panel_w    = if_else(has_bar, left_pad + y_axis_w + bars_w + right_pad, 0),  # full panel width
+           panel_h    = if_else(has_bar, title_h + bar_h + x_axis_h, 0)) |>  # full panel height
+    group_by(row) |>                                                # group by row for row-wide values
+    mutate(row_title_h = max(c(0, title_h[has_bar])),               # tallest title in this row
+           row_h       = if (any(has_bar)) row_title_h + bar_h + x_axis_h else 0) |>  # full height of this row
+    ungroup()
 
-#! plot figure
-plot_m      <- 8                                                    # margin surrounding content, between rows, between panels
-plot_h      <- sum(panel_h) + (n_rows - 1) * plot_m                 # total height of plot figure 
-panel_top   <- plot_h - c(0, cumsum(panel_h + plot_m))[seq_len(n_rows)]  # top coordinate of each panel row
-plot_w      <- max(tapply(panel_w + plot_m, row_pos, sum)) - plot_m  # widest row sets figure width
+# figure height and width
+plot_m      <- 8                                                    # margin between panels in a row and between rows
+plot_h      <- sum(panels$row_h[!duplicated(panels$row)]) + (dim[1] - 1) * plot_m   # tallest row stack sets figure height
+plot_w      <- max(tapply(panels$panel_w, panels$row, sum)) + (dim[2] - 1) * plot_m # widest row sets figure width
 
 # legend
 lg_wrap     <- scales::label_wrap(22)                               # wrap long legend labels, maximum n char per line
-lg_w        <- max(text_len(unlist(strsplit(lg_wrap(legend_labels), "\n")), lglab_size),    # width of legend is the widest legend label
-                text_len("Taxonomy Class", lgtitle_size, face = 2)) + 0.5   # or the legend title
+lg_w        <- max(text_len(unlist(strsplit(lg_wrap(legend_labels), "\n")), lglab_size),  # width of legend is the widest legend label
+                   text_len("Taxonomy Class", lgtitle_size, face = 2)) + 0.5   # or the legend title
 
 # colour palette for taxa segments ("Other" is always grey)
 palette_lib <- c(
@@ -261,77 +258,68 @@ palette_lib <- c(
     "#33A02C", "#B2DF8A", "#E31A1C", "#FB9A99",
     "#6A3D9A", "#CAB2D6", "#8C510A", "#D8B365"
 )
-n_extra      <- max(0, length(top_taxa) - length(palette_lib))      # colours needed palette library
+n_extra      <- max(0, length(top_taxa) - length(palette_lib))      # colours needed beyond the palette library
 palette      <- c(palette_lib, colorRampPalette(brewer.pal(8, "Set2"))(max(n_extra, 1)))[seq_along(top_taxa)]
 taxa_palette <- setNames(c(palette, "grey80"), c(top_taxa, other_label))    # taxa -> its colour
 
 #! ————————————————————————————————————————————————————————————
 #! COMPUTATION OF LAYOUT (PANEL, SAMPLES, BAR)
 #! ————————————————————————————————————————————————————————————
-to_long <- function(m, p) {                                         # convert a panel's matrix to long format
+to_long <- function(m, k) {                                         # convert a panel's matrix to long format
     as.data.frame(m) |>
         rownames_to_column("taxon") |>                              # taxa names as a column
         pivot_longer(-taxon, names_to = "sample", values_to = "abundance") |>
-        mutate(panel = p)                                           # tag rows with the panel
+        mutate(label = k)                                           # tag rows with the panel label
 }
 
-#! panel layout: rows top to bottom, panels left to right within a row
-panel_layout <- tibble(panel = panel_title, title = ptitle_lines, n = n_bar,
-                       row = row_pos, pos = col_pos, n_lines = ptitle_n,
-                       bars_w = bars_w, panel_w = panel_w,
-                       left_pad = left_pad, title_w = ptitle_w,
-                       panel_top_v = panel_top[row_pos], row_strip_v = ptitle_h[row_pos]) |>
-    arrange(row, pos) |>                                            # order by row, then position in row
-    group_by(row) |>
-    mutate(panel_x0 = lag(cumsum(panel_w + plot_m), default = 0),   # left edge of panel block
-           frame_x0 = panel_x0 + left_pad + y_axis_w,               # left edge of bar area
-           frame_x1 = frame_x0 + bars_w,                            # right edge of bar area
-           title_x  = (frame_x0 + frame_x1) / 2,                    # title always centred on bars
-           bar_top  = panel_top_v - row_strip_v,                    # top of bar area (below title)
-           base     = bar_top - bar_h) |>                           # bottom of bar area (0%)
-    ungroup()
+# panel positions: rows top to bottom, panels left to right within a row
+panels <- panels |>
+    arrange(row, col) |>                                            # arrange panels by row, then column
+    group_by(row) |>                                                # group by row to prepare for width calculation
+    mutate(panel_x0 = lag(cumsum(panel_w + plot_m), default = 0)) |>  # left edge: panel widths and gaps to the left
+    ungroup() |>
+    mutate(panel_y1 = plot_h - vapply(row, function(r) sum((row_h + plot_m)[!duplicated(row) & row < r]), numeric(1)),  # top edge: plot height minus rows above
+           bar_y1   = panel_y1 - row_title_h,                       # top of bar area, shared by the row
+           bar_y0   = bar_y1 - bar_h,                               # bottom of bar area (0%)
+           bar_x0   = panel_x0 + left_pad + y_axis_w,               # left edge of bar area
+           bar_x1   = bar_x0 + bars_w,                              # right edge of bar area
+           ptitle_x = (bar_x0 + bar_x1) / 2,                        # title centred in panel
+           ptitle_y = bar_y1 + ptitle_m,                            # title baseline, just above the bar area
+           ytitle_x = panel_x0 + left_pad + ytitle_w / 2,           # x centre of the y-axis title
+           ytitle_y = bar_y0 + bar_h / 2,                           # y centre of the y-axis title
+           xtitle_x = ptitle_x,                                     # x centre of the x-axis title
+           xtitle_y = bar_y0 - xlab_gap - xlab_h - xtitle_h / 2)    # y of the x-axis title
 
-#! samples layout: within a panel row
-samples_layout <- bind_rows(lapply(panel_title, function(p) {       # one row per sample
-    ids <- sample_order_by_panel[[p]]                               # samples in clustered order
-    lay <- panel_layout[panel_layout$panel == p, ]                  # layout of this panel row
-    tibble(panel = p, sample = ids,
-           xc   = lay$frame_x0 + (seq_along(ids) - 0.5) * bar_w,    # horizontal centre of each bar
-           base = lay$base)
+# samples layout: within a panel
+samples <- bind_rows(lapply(names(panel_data), function(k) {
+    ids <- panel_data[[k]]$order                                    # samples in clustered order
+    lay <- panels[panels$label == k, ]                              # layout of this panel
+    tibble(label = k, sample = ids,
+           x0 = lay$bar_x0,                                         # left edge of the bar area
+           y0 = lay$bar_y0,                                         # bottom edge of the bar area
+           xc = x0 + (seq_along(ids) - 0.5) * bar_w,                # horizontal centre of each bar, first sample at left
+           ly = y0 - xlab_gap)                                      # y of the rotated sample name
 }))
 
-#! bars layout, within a panel
-bars_layout <- bind_rows(lapply(panel_title, function(p) to_long(taxa_by_panel[[p]], p))) |>
-    mutate(taxon = factor(taxon, levels = legend_labels)) |>        # fix stacking and legend order
-    arrange(panel, sample, taxon) |>                                # stacking order within each bar
-    group_by(panel, sample) |>
-    mutate(ymax = cumsum(abundance) * bar_h,                        # top of each segment
-           ymin = (cumsum(abundance) - abundance) * bar_h) |>       # bottom of each segment
+# bars layout, within panels of a row
+bars <- bind_rows(lapply(names(panel_data), function(k) to_long(panel_data[[k]]$taxa, k))) |>
+    mutate(taxon = factor(taxon, levels = legend_labels)) |>        # format taxa to factor
+    arrange(label, sample, taxon) |>                                # arrange by label, then sample, then taxon
+    group_by(label, sample) |>
+    mutate(ymax = cumsum(abundance) * bar_h,                        # top end of each taxa segment
+           ymin = (cumsum(abundance) - abundance) * bar_h) |>       # bottom end of each taxa segment
     ungroup() |>
-    left_join(samples_layout, by = c("panel", "sample")) |>         # attach bar position
-    mutate(ymin = base + ymin, ymax = base + ymax,                  # shift to figure coordinates
-           xmin = xc - 0.45 * bar_w, xmax = xc + 0.45 * bar_w)
+    left_join(samples, by = c("label", "sample")) |>                # attach panel position
+    mutate(ymin = y0 + ymin, ymax = y0 + ymax,                      # shift to figure coordinates
+           xmin = xc - 0.45 * bar_w, xmax = xc + 0.45 * bar_w)      # bar thickness is 0.9 of a slot
 
-#! layout per panel
-frames <- panel_layout |>                                           # outline of each bar area
-    transmute(xmin = frame_x0, xmax = frame_x1, ymin = base, ymax = bar_top)
-ptitles <- panel_layout |>                                          # title above each frame, clamped inside its panel
-    transmute(x = title_x, y = bar_top + ptitle_m, label = title)
-sample_labels <- samples_layout |>                                  # rotated sample name under each bar
-    transmute(sample, lx = xc, ly = base - xlab_gap)
-ytitles <- panel_layout |>                                          # y-axis title for each panel
-    transmute(x = panel_x0 + left_pad + ytitle_w / 2, y = base + bar_h / 2, label = ytitle)
-xtitles <- panel_layout |>                                          # x-axis title for each panel
-    transmute(x = (frame_x0 + frame_x1) / 2,
-              y = base - xlab_gap - xlab_h - xtitle_h / 2,
-              label = xtitle)
-ylab <- c(0, 25, 50, 75, 100)                                       # percentage ticks
-ticks <- panel_layout |>                                            # ticks on the y-axis of each panel
-    select(frame_x0, base) |>
+ylabs <- panels |> filter(has_bar) |>                               # percentage ticks on the y-axis of each panel
+    select(bar_x0, bar_y0) |>                                       # include the bar area left edge and bottom edge
     tidyr::crossing(ylab = ylab) |>                                 # one row per panel per tick
-    mutate(y     = base + ylab / 100 * bar_h,                       # height of each tick
-           x     = frame_x0 - ytick_len,                            # tick starts this far left of frame
-           lab_x = frame_x0 - ytick_len - ylab_gap)                 # label position
+    mutate(tick_y  = bar_y0 + ylab / 100 * bar_h,                   # y position of each tick along the bars
+           tick_x0 = bar_x0 - ytick_w,                              # tick starts left of the bars
+           tick_x1 = bar_x0,                                        # tick ends at the bars
+           lab_x   = tick_x0 - ylab_gap)                            # x position of each percentage label
 
 #! ————————————————————————————————————————————————————————————
 #! PLOT
@@ -339,31 +327,31 @@ ticks <- panel_layout |>                                            # ticks on t
 plot_m_pt <- plot_m * unit_in * 72                                  # plot margin in points for theme()
 
 p <- ggplot() +
-    geom_rect(data = bars_layout,                                   # bars with taxa segments
+    geom_rect(data = bars,                                          # taxa segments of each bar
               aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = taxon),
               colour = NA) +
-    geom_rect(data = frames,                                        # panel frame
-              aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+    geom_rect(data = panels |> filter(has_bar),                     # per-panel bars
+              aes(xmin = bar_x0, xmax = bar_x1, ymin = bar_y0, ymax = bar_y1),
               fill = NA, colour = "grey40", linewidth = 0.3) +
-    geom_text(data = sample_labels,                                 #! x-axis labels (sample id)
-              aes(x = lx, y = ly, label = sample),
+    geom_segment(data = ylabs,                                      # y-axis tick marks
+                 aes(x = tick_x0, xend = tick_x1, y = tick_y, yend = tick_y),
+                 colour = "black", linewidth = 0.3) +
+    geom_text(data = ylabs,                                         # y-axis labels (percentage)
+              aes(x = lab_x, y = tick_y, label = ylab),
+              colour = "black", family = font_family, size = ylab_size / ggplot2::.pt, hjust = 1) +
+    geom_text(data = samples,                                       # x-axis labels (sample id), rotated
+              aes(x = xc, y = ly, label = sample),
               colour = "black", family = font_family, size = xlab_size / ggplot2::.pt,
               angle = 60, hjust = 1, vjust = 0.5) +
-    geom_segment(data = ticks,                                      #! y-axis tick marks
-                 aes(x = x, xend = frame_x0, y = y, yend = y),
-                 colour = "black", linewidth = 0.3) +
-    geom_text(data = ticks,                                         #! y-axis labels (percentage)
-              aes(x = lab_x, y = y, label = ylab),
-              colour = "black", family = font_family, size = ylab_size / ggplot2::.pt, hjust = 1) +
-    geom_text(data = ptitles,                                        # panel titles
-              aes(x = x, y = y, label = label),
+    geom_text(data = panels |> filter(has_bar),                     # panel titles
+              aes(x = ptitle_x, y = ptitle_y, label = title_wrap),
               colour = "black", family = font_family, size = ptitle_size / ggplot2::.pt,
               fontface = "bold", vjust = 0, lineheight = 0.9) +
-    geom_text(data = ytitles,                                       # y-axis title
-              aes(x = x, y = y, label = label),
+    geom_text(data = panels |> filter(has_bar),                     # y-axis title
+              aes(x = ytitle_x, y = ytitle_y), label = ytitle,
               colour = "black", family = font_family, size = ytitle_size / ggplot2::.pt, angle = 90) +
-    geom_text(data = xtitles,                                       # x-axis title
-              aes(x = x, y = y, label = label),
+    geom_text(data = panels |> filter(has_bar),                     # x-axis title
+              aes(x = xtitle_x, y = xtitle_y), label = xtitle,
               colour = "black", family = font_family, size = xtitle_size / ggplot2::.pt) +
     scale_fill_manual(values = taxa_palette, breaks = legend_labels, # legend
                       labels = lg_wrap, drop = FALSE, name = legend_title) +
@@ -377,18 +365,18 @@ p <- ggplot() +
         legend.box.margin    = margin(l = plot_m_pt),               # gap between content and legend
         legend.text          = element_text(family = font_family, colour = "black", size = lglab_size, margin = margin(l = 12)),
         legend.title         = element_text(family = font_family, colour = "black", face = "bold", size = lgtitle_size, margin = margin(b = 12)),
-        legend.key.size      = unit(1.5, "cm"),
-        legend.key.spacing.y = unit(3, "pt"),                       # size of legend colour box
-        plot.margin          = margin(t = plot_m_pt + 30, r = plot_m_pt, b = plot_m_pt, l = plot_m_pt),
+        legend.key.size      = unit(1.5, "cm"),                     # size of legend colour box
+        legend.key.spacing.y = unit(3, "pt"),                       # gap between legend colour boxes
+        plot.margin          = margin(t = plot_m_pt + 30, r = plot_m_pt, b = plot_m_pt, l = plot_m_pt),  # equal blank border, extra space above title
         plot.background      = element_rect(fill = "white", colour = NA),
         plot.title           = element_text(family = font_family, colour = "black", face = "bold",
-                                            size = pltitle_size, hjust = 0.5, margin = margin(b = plot_m_pt)),
+                                            size = pltitle_size, hjust = 0.5, margin = margin(b = plot_m_pt)),  # gap below title
         plot.title.position  = "plot"                               # centre title over the whole image
     )
 
 # save plot as image
 ggsave(
-    filename  = output_file,
+    filename  = file.path(output_path, paste0(paste(group_cols, collapse = "_"), "_vbar.png")),
     plot      = p,
     width     = (plot_w + 3 * plot_m) * unit_in + lg_w,             # content, margins and legend
     height    = (plot_h + 3 * plot_m) * unit_in + pltitle_size * 1.2 / 72,    # content, margins and title
