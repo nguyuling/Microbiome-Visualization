@@ -209,17 +209,16 @@ xlab_h      <- ceiling(pt2u(xlab_size)) + xlab_gap                  # height of 
 xlab_right  <- text_u("100", xlab_size) / 2                         # extra padding to display last x-axis label in full
 xtick_h     <- 1                                                    # length of tick
 
-# panel title (ptitle)
+# panel title
 ptitle_m    <- 3                                                    # margin above and below
 ptitle_line_h <- pt2u(ptitle_size) * 0.95                           # height of one title line
 
 # panel height and width (fixed for every column, set by the bar length)
-x_axis_h    <- xtick_h + xlab_gap + xlab_h + xtitle_h               # below bars: tick, gap, percentages, title
-y_axis_len  <- ytitle_len + ylab_gap + ylab_len + ylab_gap          # y-axis block (title, sample names, gaps)
-right_pad   <- xlab_right                                           # room for the "100" label past the bar end
-col_len     <- y_axis_len + bar_len + right_pad                     # full width of one panel column
+x_axis_h    <- xtick_h + xlab_gap + xlab_h + xtitle_h               # height x-axis title, labels, gap
+y_axis_len  <- ytitle_len + ylab_gap + ylab_len + ylab_gap          # length of y-axis title, labels, gap
+panel_len   <- y_axis_len + bar_len + xlab_right                    # full width of one panel column
 
-# add wrapped panel title, title strip height, bars height, total panel height
+# panels layout settings
 panels <- panels |>
     mutate(title_wrap   = vapply(lapply(case_when(!has_bar ~ "",    # exclude panel that has no bar
                                                   show_sample_size ~ paste0(ptitle, " (n = ", sample_size, ")"),
@@ -233,7 +232,7 @@ panels <- panels |>
 # figure height and panel positions
 plot_m      <- 8                                                    # margin between panels in a column and between columns
 plot_h      <- max(tapply(panels$panel_h, panels$col, sum)) + (dim[1] - 1) * plot_m   # tallest column sets figure height
-plot_w      <- dim[2] * col_len + (dim[2] - 1) * plot_m             # total width of the panel
+plot_w      <- dim[2] * panel_len + (dim[2] - 1) * plot_m             # total width of the panel
 
 # legend
 lg_wrap     <- scales::label_wrap(22)                               # wrap long legend labels, maximum n char per line
@@ -266,7 +265,7 @@ panels <- panels |>
     group_by(col) |>                                                # group by column to prepare for height calculation
     mutate(panel_y1 = plot_h - lag(cumsum(panel_h + plot_m), default = 0)) |>  # top edge: plot height minus the panels and gaps above
     ungroup() |>
-    mutate(panel_x0 = (col - 1) * (col_len + plot_m),               # left edge of a panel
+    mutate(panel_x0 = (col - 1) * (panel_len + plot_m),               # left edge of a panel
            bar_y1   = panel_y1 - title_h,                           # top of bar area
            bar_y0   = bar_y1 - bars_h,                              # bottom of bar area
            bar_x0   = panel_x0 + y_axis_len,                        # left edge of bar area
@@ -363,7 +362,7 @@ p <- ggplot() +
 
 # save plot as image
 ggsave(
-    filename = file.path(output_path, paste0(paste(group_cols, collapse = "_"), ".png")),
+    filename = file.path(output_path, paste0(paste(group_cols, collapse = "_"), "_hbar.png")),
     plot      = p,
     width     = (plot_w + 3 * plot_m) * unit_in + lg_w,             # content, margins and legend
     height    = (plot_h + 3 * plot_m) * unit_in + pltitle_size * 1.2 / 72,    # content, margins and title
