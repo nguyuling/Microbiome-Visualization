@@ -18,4 +18,4 @@ mtdata <- colData(curatedMetagenomicData(mtdata_name, dryrun = FALSE)[[1]])
 # download dataset / metadata as csv
 setwd("~/Microbiome-Visualization/dataset/metaphlan")
 write.csv(mtdata, "metadata.csv", row.names = FALSE)
-write.csv(rel_abundance, "taxonomic_profile.csv", row.names = FALSE)
+write.csv(rel_abundance, "taxonomic_profile.csv")
