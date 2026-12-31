@@ -21,7 +21,7 @@ ptitle_map      <- c(                               # column-based arrangement o
 
 
 # compulsory to provide
-plot_title      <- "Taxonomic Composition by RECIST\n(Response Evaluation Criteria in Solid Tumor)"
+plot_title      <- "Taxonomic Composition of Melanoma Pateint Stool by RECIST\n(Response Evaluation Criteria in Solid Tumor)"
 group_cols      <- c("RECIST") # grouping column(s) from metadata
 dim             <- c(2, 2)                          # number of row, col
 ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
@@ -32,7 +32,7 @@ ptitle_map      <- c(                               # top to bottom, left to rig
 )
 
 # compulsory to provide
-plot_title      <- "Taxonomic Composition by Age and BMI"
+plot_title      <- "Taxonomic Composition of Melanoma Pateint Stool\nby Age and BMI"
 group_cols      <- c("age_group", "BMI_group") # grouping column(s) from metadata
 dim             <- c(4, 3)                          # number of row, col
 ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
@@ -51,7 +51,7 @@ ptitle_map      <- c(                               # top to bottom, left to rig
 )
 
 # compulsory to provide
-plot_title      <- "Taxonomic Composition by \nUse of PPI (Proton Pump Inhibitors) and Steroids"
+plot_title      <- "Taxonomic Composition of Melanoma Pateint Stool\nby theUse of PPI (Proton Pump Inhibitors) and Steroids"
 group_cols      <- c("PPI", "steroids") # grouping column(s) from metadata
 dim             <- c(2, 3)                          # number of row, col
 ptitle_map      <- c(                               # top to bottom, left to right (column-based arrangement)
